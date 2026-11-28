@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { LoginRequestDto } from '../models/LoginDtos/login-request.dto';
 import { BehaviorSubject, firstValueFrom } from 'rxjs';
 import { Router } from '@angular/router';
@@ -12,6 +12,7 @@ import { TokenApiService } from './token.api.service';
   providedIn: 'root'
 })
 export class AuthenticationService {
+  private static readonly demoEmail = 'demo@financeapp.example';
   private router = inject(Router);
   private authApiService = inject(AuthenticationApiService);
   private correlationService = inject(CorrelationService);
@@ -21,6 +22,7 @@ export class AuthenticationService {
   private authenticationStateVersion = 0;
 
   public userLoggedIn: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
+  readonly isDemo = signal(false);
 
   async logoutAsync(): Promise<void> {
     try {
@@ -29,6 +31,7 @@ export class AuthenticationService {
       this.authenticationCheck = null;
       this.correlationService.clearAllCorrelationIds();
       this.userLoggedIn.next(false);
+      this.isDemo.set(false);
       this.router.navigate(['/login']);
     } catch {
       throw new Error('Logout failed. Please try again later.');
@@ -41,6 +44,16 @@ export class AuthenticationService {
     this.authenticationStateVersion++;
     this.authenticationCheck = null;
     this.correlationService.clearAllCorrelationIds();
+    this.userLoggedIn.next(true);
+    this.isDemo.set(false);
+  }
+
+  async demoLoginAsync(): Promise<void> {
+    await firstValueFrom(this.authApiService.demoLogin());
+    this.authenticationStateVersion++;
+    this.authenticationCheck = null;
+    this.correlationService.clearAllCorrelationIds();
+    this.isDemo.set(true);
     this.userLoggedIn.next(true);
   }
 
@@ -77,6 +90,15 @@ export class AuthenticationService {
         return this.userLoggedIn.value;
       }
 
+      if (result) {
+        const user = await firstValueFrom(this.userService.getActiveUser());
+        if (stateVersion !== this.authenticationStateVersion) {
+          return this.userLoggedIn.value;
+        }
+        this.isDemo.set(user.email === AuthenticationService.demoEmail);
+      } else {
+        this.isDemo.set(false);
+      }
       this.userLoggedIn.next(result);
       return result;
     } catch {
@@ -85,6 +107,7 @@ export class AuthenticationService {
       }
 
       this.userLoggedIn.next(false);
+      this.isDemo.set(false);
       return false;
     }
   }

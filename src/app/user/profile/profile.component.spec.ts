@@ -21,7 +21,10 @@ describe('ProfileComponent', () => {
     id: '123',
     userName: 'testuser',
     email: 'test@example.com',
-    baseCurrency: CurrencyEnum.EUR
+    baseCurrency: CurrencyEnum.EUR,
+    openingBalance: 0,
+    openingBalanceAsOf: '2026-11-28',
+    openingBalanceCurrency: CurrencyEnum.EUR
   };
 
   beforeEach(async () => {
@@ -110,7 +113,10 @@ describe('ProfileComponent', () => {
     expect(userApiService.updateUser).toHaveBeenCalledWith({
       id: mockUser.id,
       userName: 'newusername',
-      baseCurrency: CurrencyEnum.USD
+      baseCurrency: CurrencyEnum.USD,
+      openingBalance: 0,
+      openingBalanceAsOf: '2026-11-28',
+      openingBalanceCurrency: CurrencyEnum.EUR
     });
     expect(router.navigate).toHaveBeenCalledWith(['/']);
   });
@@ -127,7 +133,10 @@ describe('ProfileComponent', () => {
     expect(userApiService.updateUser).toHaveBeenCalledWith({
       id: mockUser.id,
       userName: mockUser.userName,
-      baseCurrency: CurrencyEnum.GBP
+      baseCurrency: CurrencyEnum.GBP,
+      openingBalance: 0,
+      openingBalanceAsOf: '2026-11-28',
+      openingBalanceCurrency: CurrencyEnum.EUR
     });
   });
 

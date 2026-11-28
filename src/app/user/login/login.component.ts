@@ -54,6 +54,17 @@ export class LoginComponent extends BaseComponent {
     }
   });
 
+  async tryDemo(): Promise<void> {
+    this.setLoading(true);
+    try {
+      await this.authService.demoLoginAsync();
+      await this.router.navigate(['/purchase-planner']);
+    } catch (error) {
+      this.setLoading(false);
+      this.handleError(error, 'Demo sign-in failed');
+    }
+  }
+
   forgotPassword(): void {
     this.matDialog.open(ForgotPasswordRequestModalComponent, {
       width: '600px',

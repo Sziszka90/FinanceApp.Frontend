@@ -12,8 +12,9 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { CommonModule } from '@angular/common';
-import { Observable, Subject, debounceTime, finalize } from 'rxjs';
+import { Observable, Subject, debounceTime, finalize, forkJoin } from 'rxjs';
 import { TransactionApiService } from 'src/services/transactions.api.service';
+import { UserApiService } from 'src/services/user.api.service';
 import { MatDialog } from '@angular/material/dialog';
 import { GetTransactionDto } from 'src/models/TransactionDtos/get-transaction.dto';
 import { GetTransactionGroupDto } from 'src/models/TransactionGroupDtos/get-transaction-group.dto';
@@ -61,6 +62,7 @@ import { ColumnResizeDirective } from '../../shared/directives/column-resize.dir
 })
 export class TransactionComponent extends BaseComponent implements OnInit {
   private transactionApiService = inject(TransactionApiService);
+  private userApiService = inject(UserApiService);
   private matDialog = inject(MatDialog);
   private authService = inject(AuthenticationService);
   private correlationService = inject(CorrelationService);
@@ -74,6 +76,12 @@ export class TransactionComponent extends BaseComponent implements OnInit {
   public total = signal<Money>({ amount: 0, currency: CurrencyEnum.EUR });
   public showSummary = signal<boolean>(false);
   public summary = signal<Money | null>(null);
+  public summaryYear = signal(new Date().getFullYear());
+  public yearIncome = signal(0);
+  public yearExpenses = signal(0);
+  public balanceAsOf = signal<string | null>(null);
+  public openingBalance = signal(0);
+  public openingBalanceCurrency = signal<CurrencyEnum | string>(CurrencyEnum.EUR);
   public uploadingPdf = signal<boolean>(false);
   private readonly pdfUploadQueue: { file: File; correlationId: string }[] = [];
   public loadingMore = signal<boolean>(false);
@@ -317,21 +325,46 @@ export class TransactionComponent extends BaseComponent implements OnInit {
 
   getSummary(): void {
     this.setLoading(true);
-    this.transactionApiService.getAllTransactionsSummary().subscribe({
-      next: data => {
-        this.setLoading(false);
-        this.summary.set(data);
+    forkJoin({
+      balance: this.transactionApiService.getAllTransactionsSummary(),
+      transactions: this.transactionApiService.getAllTransactions(),
+      user: this.userApiService.getActiveUser()
+    }).subscribe({
+      next: ({ balance, transactions, user }) => {
+        const today = new Date();
+        this.summaryYear.set(today.getFullYear());
+        const yearStart = new Date(today.getFullYear(), 0, 1);
+        let income = 0;
+        let expenses = 0;
+        for (const transaction of transactions) {
+          const date = new Date(transaction.transactionDate);
+          if (Number.isNaN(date.getTime()) || date < yearStart || date > today) continue;
+          const type: unknown = transaction.transactionType;
+          if (type === TransactionTypeEnum.Income || type === 'Income') {
+            income += Math.abs(transaction.value.amount);
+          } else if (type === TransactionTypeEnum.Expense || type === 'Expense') {
+            expenses += Math.abs(transaction.value.amount);
+          }
+        }
+        this.yearIncome.set(income);
+        this.yearExpenses.set(expenses);
+        this.balanceAsOf.set(user.openingBalanceAsOf ?? null);
+        this.openingBalance.set(user.openingBalance ?? 0);
+        this.openingBalanceCurrency.set(user.openingBalanceCurrency ?? user.baseCurrency);
+        this.summary.set(balance);
         this.showSummary.set(true);
-
-        setTimeout(() => {
-          this.showSummary.set(false);
-        }, 5000);
+        this.setLoading(false);
       },
       error: error => {
         this.setLoading(false);
         this.handleError(error, 'Loading summary');
       }
     });
+  }
+
+  formatSummaryAmount(amount: number, currency: CurrencyEnum | string): string {
+    const code = typeof currency === 'number' ? CurrencyEnum[currency] : currency;
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency: code }).format(amount);
   }
 
   onDragOver(event: DragEvent): void {

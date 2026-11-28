@@ -18,6 +18,12 @@ export class AuthenticationApiService {
     });
   }
 
+  demoLogin(): Observable<{ userName: string; isDemo: boolean }> {
+    return this.http.post<{ userName: string; isDemo: boolean }>(`${this.apiUrl}/api/v1/demo/login`, {}, {
+      withCredentials: true
+    });
+  }
+
   logout(): Observable<void> {
     return this.http.post<void>(`${this.apiUrl}/api/v1/auth/logout`, {}, { withCredentials: true });
   }

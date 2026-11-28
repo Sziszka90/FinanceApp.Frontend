@@ -12,6 +12,7 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 // Mock services
 class MockAuthApiService {
   login = jasmine.createSpy().and.returnValue(of({} as LoginResponseDto));
+  demoLogin = jasmine.createSpy().and.returnValue(of({ userName: 'FinanceApp Demo', isDemo: true }));
   logout = jasmine.createSpy().and.returnValue(of(undefined));
   isAuthenticated = jasmine.createSpy().and.returnValue(of(true));
 }
@@ -65,6 +66,21 @@ describe('AuthenticationService', () => {
     expect(correlation.clearAllCorrelationIds).toHaveBeenCalled();
     expect(service.userLoggedIn.value).toBeFalse();
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('should sign in to the demo without a password and mark it read-only', async () => {
+    await service.demoLoginAsync();
+    expect(authApi.demoLogin).toHaveBeenCalled();
+    expect(service.userLoggedIn.value).toBeTrue();
+    expect(service.isDemo()).toBeTrue();
+    await service.logoutAsync();
+    expect(service.isDemo()).toBeFalse();
+  });
+
+  it('should restore demo mode from the authenticated user after a reload', async () => {
+    userApi.getActiveUser.and.returnValue(of({ email: 'demo@financeapp.example' }));
+    expect(await service.isAuthenticatedAsync()).toBeTrue();
+    expect(service.isDemo()).toBeTrue();
   });
 
   it('should return true for isAuthenticatedAsync when user exists', async () => {

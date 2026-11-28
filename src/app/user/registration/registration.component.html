@@ -103,6 +103,32 @@
                 }
               </div>
             </div>
+            <label class="default-font" for="openingBalance">Starting balance</label>
+            <div class="form-group">
+              <input
+                class="default-font"
+                id="openingBalance"
+                type="number"
+                step="0.01"
+                [formField]="registrationForm.openingBalance"
+                placeholder="0.00"
+                />
+              <small>Currency: {{ openingBalanceCurrencyLabel() }}</small>
+            </div>
+            <label class="default-font" for="openingBalanceAsOf">Balance as of</label>
+            <div class="form-group">
+              <input
+                class="default-font"
+                id="openingBalanceAsOf"
+                type="date"
+                [formField]="registrationForm.openingBalanceAsOf"
+                />
+              @if (registrationForm.openingBalanceAsOf().touched() && registrationForm.openingBalanceAsOf().invalid()) {
+                @for (error of registrationForm.openingBalanceAsOf().errors(); track error.kind) {
+                  <div class="error-font">{{ error.message }}</div>
+                }
+              }
+            </div>
             <button class="custom-button bounce-button default-font" type="submit" [disabled]="!registrationForm().valid()">
               Register
             </button>

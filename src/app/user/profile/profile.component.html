@@ -38,6 +38,24 @@
               }
             </mat-select>
           </div>
+          <label class="default-font" for="openingBalanceCurrency">Starting balance currency</label>
+          <div class="form-group">
+            <mat-select class="select" id="openingBalanceCurrency" [value]="openingBalanceCurrency()" (selectionChange)="openingBalanceCurrency.set($event.value)">
+              @for (option of currencyOptions; track option) {
+                <mat-option [value]="option">{{ CurrencyEnum[option] }}</mat-option>
+              }
+            </mat-select>
+          </div>
+          <label class="default-font" for="openingBalance">Starting balance</label>
+          <div class="form-group">
+            <input class="default-font" id="openingBalance" type="number" step="0.01" [value]="openingBalance()" (input)="openingBalance.set(+$any($event.target).value)" />
+            <small>Currency: {{ openingBalanceCurrencyLabel() }}</small>
+          </div>
+          <label class="default-font" for="openingBalanceAsOf">Balance as of</label>
+          <div class="form-group">
+            <input class="default-font" id="openingBalanceAsOf" type="date" [value]="openingBalanceAsOf()" (input)="openingBalanceAsOf.set($any($event.target).value)" />
+            <small>Transactions before this date are excluded from the balance. Choose the date your starting balance represents.</small>
+          </div>
           <div class="button-container">
             <button class="bounce-button custom-button" type="submit" [disabled]="!profileForm().valid()">Update</button>
           </div>

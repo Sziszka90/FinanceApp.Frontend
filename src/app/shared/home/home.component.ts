@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurrencyEnum } from 'src/models/Enums/currency.enum';
@@ -39,6 +39,7 @@ interface MonthlySnapshot {
 })
 export class HomeComponent implements OnInit {
   private authenticationService = inject(AuthenticationService);
+  private router = inject(Router);
   private transactionApiService = inject(TransactionApiService);
   private notificationService = inject(NotificationService);
   private userApiService = inject(UserApiService);
@@ -47,8 +48,11 @@ export class HomeComponent implements OnInit {
 
   readonly loading = signal(true);
   readonly authenticated = signal(false);
+  readonly isDemo = this.authenticationService.isDemo;
   readonly snapshot = signal<MonthlySnapshot | null>(null);
   readonly loadFailed = signal(false);
+  readonly demoLoading = signal(false);
+  readonly demoError = signal('');
   readonly selectedMonth = signal(this.monthInputValue(new Date()));
   readonly availableMonths = signal<Array<{ value: string; label: string }>>([]);
   readonly insights = signal<MonthlyInsightCardDto[]>([]);
@@ -64,6 +68,18 @@ export class HomeComponent implements OnInit {
     this.notificationService.notifications$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.loadSnapshot());
+  }
+
+  async tryDemo(): Promise<void> {
+    this.demoLoading.set(true);
+    this.demoError.set('');
+    try {
+      await this.authenticationService.demoLoginAsync();
+      await this.router.navigate(['/purchase-planner']);
+    } catch {
+      this.demoError.set('Demo sign-in is unavailable. Please try again.');
+      this.demoLoading.set(false);
+    }
   }
 
   async loadSnapshot(): Promise<void> {
@@ -154,6 +170,11 @@ export class HomeComponent implements OnInit {
   }
 
   private refreshMonthlyInsights(): void {
+    if (this.isDemo()) {
+      this.hasTransactionsInSelectedMonth.set(false);
+      this.insightsLoading.set(false);
+      return;
+    }
     const requestId = ++this.insightsRequestId;
     const transactions = this.loadedTransactions;
     if (!transactions) return;

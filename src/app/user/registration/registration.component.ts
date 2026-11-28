@@ -10,6 +10,13 @@ import { CurrencyEnum } from 'src/models/Enums/currency.enum';
 import { BaseComponent } from '../../shared/base-component';
 import { RegistrationConfirmationDialogComponent } from './registration-confirmation-dialog/registration-confirmation-dialog.component';
 
+const localToday = (() => {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${today.getFullYear()}-${month}-${day}`;
+})();
+
 @Component({
   selector: 'registration',
   standalone: true,
@@ -28,7 +35,9 @@ export class RegistrationComponent extends BaseComponent {
     email: '',
     password: '',
     confirmPassword: '',
-    currency: null as CurrencyEnum | null
+    currency: null as CurrencyEnum | null,
+    openingBalance: 0,
+    openingBalanceAsOf: localToday
   });
 
   readonly registrationForm = form(this.registrationModel, path => {
@@ -50,6 +59,8 @@ export class RegistrationComponent extends BaseComponent {
       return { kind: 'passwordsMismatch', message: 'Passwords do not match' };
     });
     required(path.currency, { message: 'Currency is required' });
+    required(path.openingBalance, { message: 'Starting balance is required' });
+    required(path.openingBalanceAsOf, { message: 'Balance date is required' });
   }, {
     submission: {
       action: async () => {
@@ -60,7 +71,10 @@ export class RegistrationComponent extends BaseComponent {
             userName: model.userName,
             email: model.email,
             password: model.password,
-            baseCurrency: model.currency ?? CurrencyEnum.EUR
+            baseCurrency: model.currency ?? CurrencyEnum.EUR,
+            openingBalance: model.openingBalance,
+            openingBalanceAsOf: model.openingBalanceAsOf,
+            openingBalanceCurrency: model.currency ?? CurrencyEnum.EUR
           }));
           this.setLoading(false);
           const dialogRef = this.matDialog.open(RegistrationConfirmationDialogComponent, {
@@ -81,6 +95,11 @@ export class RegistrationComponent extends BaseComponent {
   currencyOptions = (Object.values(CurrencyEnum)
     .filter(value => typeof value === 'number' && value !== CurrencyEnum.XXX) as CurrencyEnum[]);
   readonly CurrencyEnum = CurrencyEnum;
+
+  openingBalanceCurrencyLabel(): string {
+    const currency = this.registrationModel().currency;
+    return currency === null ? 'Select a currency above' : CurrencyEnum[currency];
+  }
 
   hasPasswordMismatch(): boolean {
     return this.registrationForm.confirmPassword().errors().some(error => error.kind === 'passwordsMismatch');

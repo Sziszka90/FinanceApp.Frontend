@@ -4,5 +4,8 @@ export interface GetUserDto {
     id: string,
     userName: string,
     email: string,
-    baseCurrency: CurrencyEnum
+    baseCurrency: CurrencyEnum,
+    openingBalance?: number,
+    openingBalanceAsOf?: string,
+    openingBalanceCurrency?: CurrencyEnum
 }

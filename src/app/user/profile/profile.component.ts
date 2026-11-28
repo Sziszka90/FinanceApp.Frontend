@@ -14,6 +14,13 @@ import { CategorizationRuleDto } from 'src/models/UserDtos/categorization-rule.d
 import { TransactionApiService } from 'src/services/transactions.api.service';
 import { GetTransactionGroupDto } from 'src/models/TransactionGroupDtos/get-transaction-group.dto';
 
+const localToday = (() => {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${today.getFullYear()}-${month}-${day}`;
+})();
+
 @Component({
   selector: 'profile',
   imports: [FormField, FormRoot, MatSelectModule, LoaderComponent],
@@ -56,6 +63,9 @@ export class ProfileComponent extends BaseComponent implements OnInit {
     userName: '',
     currency: CurrencyEnum.EUR
   });
+  readonly openingBalance = signal(0);
+  readonly openingBalanceAsOf = signal(localToday);
+  readonly openingBalanceCurrency = signal(CurrencyEnum.EUR);
 
   readonly profileForm = form(this.profileModel, path => {
     minLength(path.userName, 2, { message: 'Minimum 2 characters required' });
@@ -65,11 +75,25 @@ export class ProfileComponent extends BaseComponent implements OnInit {
         const model = this.profileModel();
         this.setLoading(true);
         try {
-          await firstValueFrom(this.userApiService.updateUser({
+          if (!Number.isFinite(this.openingBalance()) || !this.openingBalanceAsOf()) {
+            this.showError('Enter a valid starting balance and date.');
+            this.setLoading(false);
+            return;
+          }
+          const savedUser = await firstValueFrom(this.userApiService.updateUser({
             id: this.user?.id,
             userName: model.userName || this.user?.userName,
-            baseCurrency: model.currency ?? CurrencyEnum.EUR
+            baseCurrency: model.currency ?? CurrencyEnum.EUR,
+            openingBalance: this.openingBalance(),
+            openingBalanceAsOf: this.openingBalanceAsOf(),
+            openingBalanceCurrency: this.openingBalanceCurrency()
           }));
+          if (savedUser.openingBalance !== this.openingBalance() ||
+              savedUser.openingBalanceAsOf !== this.openingBalanceAsOf() ||
+              savedUser.openingBalanceCurrency !== this.openingBalanceCurrency()) {
+            throw new Error('The starting balance was not saved. Restart the app and try again.');
+          }
+          this.user = savedUser;
           this.setLoading(false);
           await this.router.navigate(['/']);
         } catch (error) {
@@ -86,6 +110,10 @@ export class ProfileComponent extends BaseComponent implements OnInit {
     .filter(value => typeof value === 'number' && value !== CurrencyEnum.XXX) as CurrencyEnum[]);
   readonly CurrencyEnum = CurrencyEnum;
 
+  openingBalanceCurrencyLabel(): string {
+    return CurrencyEnum[this.openingBalanceCurrency()];
+  }
+
   ngOnInit(): void {
     this.userApiService.getActiveUser().subscribe({
       next: user => {
@@ -95,6 +123,9 @@ export class ProfileComponent extends BaseComponent implements OnInit {
           userName: user.userName,
           currency: user.baseCurrency
         }));
+        this.openingBalance.set(user.openingBalance ?? 0);
+        this.openingBalanceAsOf.set(user.openingBalanceAsOf ?? localToday);
+        this.openingBalanceCurrency.set(user.openingBalanceCurrency ?? user.baseCurrency);
       },
       error: error => {
         this.handleError(error, 'Failed to load user profile');

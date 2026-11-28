@@ -11,10 +11,19 @@
     </div>
   </header>
 @if (showSummary()) {
-  <div class="summary default-font text-color-grey">
-    <div class="title">Sum of Transactions</div>
-    <div class="value" id="value">{{ summary()?.amount }} {{ summary()?.currency }}</div>
-  </div>
+  @if (summary(); as balance) {
+    <section class="summary default-font text-color-grey" aria-label="Transaction and balance summary">
+      <button type="button" class="summary-close" (click)="showSummary.set(false)">Close</button>
+      <div class="title">Transactions in {{ summaryYear() }} · January 1 through today</div>
+      <div class="summary-row"><span>Income</span><strong>{{ formatSummaryAmount(yearIncome(), balance.currency) }}</strong></div>
+      <div class="summary-row"><span>Expenses</span><strong>{{ formatSummaryAmount(yearExpenses(), balance.currency) }}</strong></div>
+      <div class="summary-row"><span>Net transactions</span><strong>{{ formatSummaryAmount(yearIncome() - yearExpenses(), balance.currency) }}</strong></div>
+      <div class="title">Balance from {{ balanceAsOf() ?? 'all recorded transactions' }} through today</div>
+      <div class="summary-row"><span>Opening balance</span><strong>{{ formatSummaryAmount(openingBalance(), openingBalanceCurrency()) }}</strong></div>
+      <div class="summary-row"><span>Current balance</span><strong class="value" id="value">{{ formatSummaryAmount(balance.amount, balance.currency) }}</strong></div>
+      <p class="summary-note">The balance includes transactions from the opening date. The year totals use the same default dates as Spending Analytics.</p>
+    </section>
+  }
 }
 
   <section class="drag-drop-container"

@@ -6,6 +6,9 @@
 .summary { display: flex; flex-direction: column; gap: 0.25rem; margin: 0 0 1.25rem; }
 .summary .title { color: variables.$muted-color; font-family: variables.$default-font; font-size: 0.8rem; }
 .summary .value { color: variables.$text-color; font-family: variables.$title-font; font-size: 1.5rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.summary-row { display: flex; justify-content: space-between; gap: 1rem; }
+.summary-note { margin: 0.5rem 0 0; color: variables.$muted-color; font-size: 0.85rem; }
+.summary-close { align-self: flex-end; border: 0; background: transparent; color: variables.$text-color; cursor: pointer; }
 
 .drag-drop-container {
   align-items: center;
