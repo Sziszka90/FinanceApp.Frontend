@@ -10,11 +10,7 @@
       <div class="hero-actions">
         @if (authenticated()) {
           <a class="custom-button" routerLink="/transactions">View transactions <span aria-hidden="true">→</span></a>
-          @if (isDemo()) {
-            <a class="text-link" routerLink="/purchase-planner">Open purchase planner</a>
-          } @else {
-            <a class="text-link" routerLink="/spending-analytics">Explore spending analytics</a>
-          }
+          <a class="text-link" routerLink="/spending-analytics">Explore spending analytics</a>
         } @else {
           <a class="custom-button" routerLink="/registration">Create your account <span aria-hidden="true">→</span></a>
           <button type="button" class="custom-button-inverse" [disabled]="demoLoading()" (click)="tryDemo()">{{ demoLoading() ? 'Opening demo…' : 'Try demo' }}</button>

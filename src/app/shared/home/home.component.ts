@@ -48,7 +48,6 @@ export class HomeComponent implements OnInit {
 
   readonly loading = signal(true);
   readonly authenticated = signal(false);
-  readonly isDemo = this.authenticationService.isDemo;
   readonly snapshot = signal<MonthlySnapshot | null>(null);
   readonly loadFailed = signal(false);
   readonly demoLoading = signal(false);
@@ -75,7 +74,7 @@ export class HomeComponent implements OnInit {
     this.demoError.set('');
     try {
       await this.authenticationService.demoLoginAsync();
-      await this.router.navigate(['/purchase-planner']);
+      await this.router.navigate(['/']);
     } catch {
       this.demoError.set('Demo sign-in is unavailable. Please try again.');
       this.demoLoading.set(false);
@@ -109,6 +108,10 @@ export class HomeComponent implements OnInit {
           this.loadedTransactions = transactions;
           this.loadedCurrency = currency;
           this.availableMonths.set(this.buildMonthOptions(transactions));
+          if (!this.hasTransactionsInMonth(transactions, this.selectedMonthDate())) {
+            const latestMonth = this.latestTransactionMonth(transactions);
+            if (latestMonth) this.selectedMonth.set(latestMonth);
+          }
           this.snapshot.set(this.buildSnapshot(transactions, currency, this.selectedMonthDate()));
           this.refreshMonthlyInsights();
           this.loading.set(false);
@@ -170,11 +173,6 @@ export class HomeComponent implements OnInit {
   }
 
   private refreshMonthlyInsights(): void {
-    if (this.isDemo()) {
-      this.hasTransactionsInSelectedMonth.set(false);
-      this.insightsLoading.set(false);
-      return;
-    }
     const requestId = ++this.insightsRequestId;
     const transactions = this.loadedTransactions;
     if (!transactions) return;
@@ -325,6 +323,24 @@ export class HomeComponent implements OnInit {
   private selectedMonthDate(): Date {
     const [year, month] = this.selectedMonth().split('-').map(Number);
     return new Date(year, month - 1, 1);
+  }
+
+  private hasTransactionsInMonth(transactions: GetTransactionDto[], month: Date): boolean {
+    return transactions.some(transaction => {
+      const date = new Date(transaction.transactionDate);
+      return !Number.isNaN(date.getTime()) &&
+        date.getFullYear() === month.getFullYear() &&
+        date.getMonth() === month.getMonth();
+    });
+  }
+
+  private latestTransactionMonth(transactions: GetTransactionDto[]): string | null {
+    const latestDate = transactions
+      .map(transaction => new Date(transaction.transactionDate))
+      .filter(date => !Number.isNaN(date.getTime()))
+      .reduce<Date | null>((latest, date) => latest === null || date > latest ? date : latest, null);
+
+    return latestDate ? this.monthInputValue(latestDate) : null;
   }
 
   private buildMonthOptions(transactions: GetTransactionDto[]): Array<{ value: string; label: string }> {

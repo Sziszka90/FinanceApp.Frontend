@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
@@ -17,7 +16,6 @@ describe('ProfileComponent', () => {
   let fixture: ComponentFixture<ProfileComponent>;
   let userApiService: jasmine.SpyObj<UserApiService>;
   let router: jasmine.SpyObj<Router>;
-  let isDemo: ReturnType<typeof signal<boolean>>;
 
   const mockUser: GetUserDto = {
     id: '123',
@@ -30,12 +28,11 @@ describe('ProfileComponent', () => {
   };
 
   beforeEach(async () => {
-    isDemo = signal(false);
     const userApiSpy = jasmine.createSpyObj('UserApiService', [
       'getActiveUser', 'updateUser', 'getBankStatementPrompts', 'updatePassword'
     ]);
     const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
-    const authServiceSpy = jasmine.createSpyObj('AuthenticationService', ['logout'], { isDemo });
+    const authServiceSpy = jasmine.createSpyObj('AuthenticationService', ['logout']);
     const errorServiceSpy = jasmine.createSpyObj('ComponentErrorService', ['showError', 'showSuccess', 'clearError', 'handleError'], {
       hasError: jasmine.createSpy().and.returnValue(false),
       errorMessage: jasmine.createSpy().and.returnValue('')
@@ -96,12 +93,10 @@ describe('ProfileComponent', () => {
     expect(component.profileModel().currency).toBe(mockUser.baseCurrency);
   });
 
-  it('hides the logout button for demo users', () => {
-    isDemo.set(true);
+  it('keeps the logout button available', () => {
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('button[aria-label="Logout"]')).toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain('Logout');
+    expect(fixture.nativeElement.textContent).toContain('Logout');
   });
 
   it('does not submit an invalid signal form', async () => {

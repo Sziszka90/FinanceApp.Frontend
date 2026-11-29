@@ -58,7 +58,7 @@ export class LoginComponent extends BaseComponent {
     this.setLoading(true);
     try {
       await this.authService.demoLoginAsync();
-      await this.router.navigate(['/purchase-planner']);
+      await this.router.navigate(['/']);
     } catch (error) {
       this.setLoading(false);
       this.handleError(error, 'Demo sign-in failed');
