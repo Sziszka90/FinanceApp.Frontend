@@ -5,7 +5,9 @@
   <div class="form-container">
     <div class="profile-heading">
       <h3 class="default-font">Profile settings</h3>
-      <button type="button" class="custom-button-inverse" (click)="logout()">Logout</button>
+      @if (!isDemo()) {
+        <button type="button" class="custom-button-inverse" (click)="logout()">Logout</button>
+      }
     </div>
     @if (hasError()) {
       <div class="error-message default-font">

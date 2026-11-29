@@ -34,6 +34,7 @@ export class ProfileComponent extends BaseComponent implements OnInit {
   private router = inject(Router);
   private transactionApi = inject(TransactionApiService, { optional: true });
 
+  readonly isDemo = this.authService.isDemo;
   readonly bankStatementPrompts = signal<BankStatementPromptDto[]>([]);
   readonly selectedBankStatementPromptId = signal<string | null>(null);
   readonly promptName = signal('');

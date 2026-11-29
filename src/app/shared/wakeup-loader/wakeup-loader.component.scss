@@ -7,3 +7,11 @@ h3 {
   font-size: x-large;
   color: variables.$text-color;
 }
+
+p {
+  max-width: 32rem;
+  margin: 0 auto 2rem;
+  text-align: center;
+  line-height: 1.5;
+  color: variables.$text-color;
+}
