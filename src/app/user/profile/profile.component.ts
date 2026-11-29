@@ -47,16 +47,16 @@ export class ProfileComponent extends BaseComponent implements OnInit {
   readonly showPasswordChangeForm = signal(false);
   readonly newPassword = signal('');
   readonly confirmNewPassword = signal('');
-  readonly passwordsMatch = computed(() =>
-    !!this.newPassword() && this.newPassword() === this.confirmNewPassword()
-  );
+  readonly passwordsMatch = computed(() => !!this.newPassword() && this.newPassword() === this.confirmNewPassword());
   readonly newPasswordIsValid = computed(() => {
     const password = this.newPassword();
-    return password.length >= 8
-      && /[A-Z]/.test(password)
-      && /[a-z]/.test(password)
-      && /[0-9]/.test(password)
-      && /[^a-zA-Z0-9]/.test(password);
+    return (
+      password.length >= 8 &&
+      /[A-Z]/.test(password) &&
+      /[a-z]/.test(password) &&
+      /[0-9]/.test(password) &&
+      /[^a-zA-Z0-9]/.test(password)
+    );
   });
 
   readonly profileModel = signal({
@@ -65,53 +65,73 @@ export class ProfileComponent extends BaseComponent implements OnInit {
   });
   readonly openingBalance = signal(0);
   readonly openingBalanceAsOf = signal(localToday);
-  readonly openingBalanceCurrency = signal(CurrencyEnum.EUR);
+  readonly openingBalanceCurrency = signal<CurrencyEnum>(CurrencyEnum.EUR);
 
-  readonly profileForm = form(this.profileModel, path => {
-    minLength(path.userName, 2, { message: 'Minimum 2 characters required' });
-  }, {
-    submission: {
-      action: async () => {
-        const model = this.profileModel();
-        this.setLoading(true);
-        try {
-          if (!Number.isFinite(this.openingBalance()) || !this.openingBalanceAsOf()) {
-            this.showError('Enter a valid starting balance and date.');
-            this.setLoading(false);
-            return;
-          }
-          const savedUser = await firstValueFrom(this.userApiService.updateUser({
-            id: this.user?.id,
-            userName: model.userName || this.user?.userName,
-            baseCurrency: model.currency ?? CurrencyEnum.EUR,
-            openingBalance: this.openingBalance(),
-            openingBalanceAsOf: this.openingBalanceAsOf(),
-            openingBalanceCurrency: this.openingBalanceCurrency()
-          }));
-          if (savedUser.openingBalance !== this.openingBalance() ||
+  readonly profileForm = form(
+    this.profileModel,
+    path => {
+      minLength(path.userName, 2, { message: 'Minimum 2 characters required' });
+    },
+    {
+      submission: {
+        action: async () => {
+          const model = this.profileModel();
+          this.setLoading(true);
+          try {
+            if (!Number.isFinite(this.openingBalance()) || !this.openingBalanceAsOf()) {
+              this.showError('Enter a valid starting balance and date.');
+              this.setLoading(false);
+              return;
+            }
+            const savedUser = await firstValueFrom(
+              this.userApiService.updateUser({
+                id: this.user?.id,
+                userName: model.userName || this.user?.userName,
+                baseCurrency: model.currency ?? CurrencyEnum.EUR,
+                openingBalance: this.openingBalance(),
+                openingBalanceAsOf: this.openingBalanceAsOf(),
+                openingBalanceCurrency: this.openingBalanceCurrency()
+              })
+            );
+            if (
+              savedUser.openingBalance !== this.openingBalance() ||
               savedUser.openingBalanceAsOf !== this.openingBalanceAsOf() ||
-              savedUser.openingBalanceCurrency !== this.openingBalanceCurrency()) {
-            throw new Error('The starting balance was not saved. Restart the app and try again.');
+              this.toCurrencyEnum(savedUser.openingBalanceCurrency) !== this.openingBalanceCurrency()
+            ) {
+              throw new Error('The starting balance was not saved. Restart the app and try again.');
+            }
+            this.user = savedUser;
+            this.setLoading(false);
+            await this.router.navigate(['/']);
+          } catch (error) {
+            this.setLoading(false);
+            this.handleError(error, 'Failed to update profile');
           }
-          this.user = savedUser;
-          this.setLoading(false);
-          await this.router.navigate(['/']);
-        } catch (error) {
-          this.setLoading(false);
-          this.handleError(error, 'Failed to update profile');
         }
       }
     }
-  });
+  );
 
   user!: GetUserDto;
 
-  currencyOptions = (Object.values(CurrencyEnum)
-    .filter(value => typeof value === 'number' && value !== CurrencyEnum.XXX) as CurrencyEnum[]);
+  currencyOptions = Object.values(CurrencyEnum).filter(
+    value => typeof value === 'number' && value !== CurrencyEnum.XXX
+  ) as CurrencyEnum[];
   readonly CurrencyEnum = CurrencyEnum;
 
   openingBalanceCurrencyLabel(): string {
     return CurrencyEnum[this.openingBalanceCurrency()];
+  }
+
+  private toCurrencyEnum(value: CurrencyEnum | string | undefined): CurrencyEnum {
+    if (typeof value === 'number') return value;
+    if (value && value in CurrencyEnum && typeof CurrencyEnum[value as keyof typeof CurrencyEnum] === 'number') {
+      return CurrencyEnum[value as keyof typeof CurrencyEnum] as CurrencyEnum;
+    }
+    const numericValue = Number(value);
+    return Number.isInteger(numericValue) && numericValue >= 0 && numericValue < CurrencyEnum.XXX
+      ? (numericValue as CurrencyEnum)
+      : CurrencyEnum.EUR;
   }
 
   ngOnInit(): void {
@@ -125,7 +145,7 @@ export class ProfileComponent extends BaseComponent implements OnInit {
         }));
         this.openingBalance.set(user.openingBalance ?? 0);
         this.openingBalanceAsOf.set(user.openingBalanceAsOf ?? localToday);
-        this.openingBalanceCurrency.set(user.openingBalanceCurrency ?? user.baseCurrency);
+        this.openingBalanceCurrency.set(this.toCurrencyEnum(user.openingBalanceCurrency ?? user.baseCurrency));
       },
       error: error => {
         this.handleError(error, 'Failed to load user profile');
@@ -203,7 +223,9 @@ export class ProfileComponent extends BaseComponent implements OnInit {
     this.userApiService.selectBankStatementPrompt(id).subscribe({
       next: () => {
         this.selectedBankStatementPromptId.set(id);
-        this.bankStatementPrompts.update(prompts => prompts.map(prompt => ({ ...prompt, isSelected: prompt.id === id })));
+        this.bankStatementPrompts.update(prompts =>
+          prompts.map(prompt => ({ ...prompt, isSelected: prompt.id === id }))
+        );
       },
       error: error => {
         this.loadBankStatementPrompts();
@@ -222,7 +244,9 @@ export class ProfileComponent extends BaseComponent implements OnInit {
 
   async changePassword(): Promise<void> {
     if (!this.newPasswordIsValid()) {
-      this.showError('Password must be at least 8 characters and include uppercase and lowercase letters, a number, and a special character.');
+      this.showError(
+        'Password must be at least 8 characters and include uppercase and lowercase letters, a number, and a special character.'
+      );
       return;
     }
     if (!this.passwordsMatch()) {
@@ -233,12 +257,14 @@ export class ProfileComponent extends BaseComponent implements OnInit {
     const model = this.profileModel();
     this.setLoading(true);
     try {
-      await firstValueFrom(this.userApiService.updateUser({
-        id: this.user.id,
-        userName: model.userName || this.user.userName,
-        password: this.newPassword(),
-        baseCurrency: model.currency ?? CurrencyEnum.EUR
-      }));
+      await firstValueFrom(
+        this.userApiService.updateUser({
+          id: this.user.id,
+          userName: model.userName || this.user.userName,
+          password: this.newPassword(),
+          baseCurrency: model.currency ?? CurrencyEnum.EUR
+        })
+      );
       this.setLoading(false);
       this.newPassword.set('');
       this.confirmNewPassword.set('');
