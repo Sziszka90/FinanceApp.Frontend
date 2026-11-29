@@ -4,10 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { PromptResponseDto } from 'src/models/ChatDtos/prompt-response.dto';
 import { PromptRequestDto } from 'src/models/ChatDtos/prompt-request.dto';
-import {
-  MonthlyInsightsRequestDto,
-  MonthlyInsightsResponseDto
-} from 'src/models/AIAnalytics/monthly-insights.dto';
+import { MonthlyInsightsRequestDto, MonthlyInsightsResponseDto } from 'src/models/AIAnalytics/monthly-insights.dto';
 
 @Injectable({
   providedIn: 'root'
