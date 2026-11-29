@@ -4,12 +4,9 @@
       <p class="page-eyebrow">SHARED DEMO</p>
       <h1>Purchase planner</h1>
       <p class="page-description">
-        Explore a purchase with synthetic finances. Your inputs and results are temporary.
+        Explore a purchase with synthetic finances. Save plans to your account to revisit them.
       </p>
     </div>
-    <button type="button" class="custom-button-inverse" (click)="signOut()">
-      Sign out of demo
-    </button>
   </header>
 
   <section class="planner-card" aria-labelledby="plan-title">
@@ -34,7 +31,7 @@
           name="price"
           type="number"
           min="0.01"
-          max="1000000"
+          max="999999999"
           step="0.01"
           required
           [(ngModel)]="price"
@@ -84,9 +81,22 @@
     <section class="planner-card" aria-labelledby="plan-result-title" aria-live="polite">
       <p class="page-eyebrow">ESTIMATE FOR {{ plan.purchaseDate }}</p>
       <h2 id="plan-result-title">{{ plan.item }}</h2>
-      <div class="purchase-verdict" [class.can-buy]="plan.canBuy" [class.wait-to-buy]="!plan.canBuy">
-        <strong>{{ plan.canBuy ? 'This purchase fits the estimate' : 'This purchase does not fit yet' }}</strong>
-        <span>Based on an estimated balance of {{ formatMoney(plan.estimatedBalanceAfterPurchase, plan.balanceCurrency) }} after purchase.</span>
+      <div class="purchase-verdict" [class.can-buy]="plan.canBuy">
+        @if (plan.canBuy) {
+          <strong>Yes — you can afford it on {{ plan.purchaseDate }}</strong>
+          <span>
+            Estimated balance after the purchase:
+            {{ formatMoney(plan.estimatedBalanceAfterPurchase, plan.balanceCurrency) }}.
+            The recommended savings buffer is {{ formatMoney(plan.recommendedReserve, plan.balanceCurrency) }}.
+          </span>
+        } @else {
+          <strong>No — not yet. The estimate recommends keeping more savings in reserve.</strong>
+          <span>
+            Estimated balance after buying then:
+            {{ formatMoney(plan.estimatedBalanceAfterPurchase, plan.balanceCurrency) }}.
+            The recommended savings buffer is {{ formatMoney(plan.recommendedReserve, plan.balanceCurrency) }}.
+          </span>
+        }
       </div>
       <p>
         Purchase price: {{ formatMoney(plan.price, plan.currency) }}
@@ -121,21 +131,77 @@
         spending {{ formatMoney(plan.typicalMonthlySpending, plan.balanceCurrency) }}. Based on
         {{ plan.historyMonths }} months of transactions through {{ plan.historyThrough }}.
       </p>
-      @if (plan.additionalSavingMonths !== null) {
+      @if (!plan.canBuy && plan.additionalSavingMonths !== null) {
         <p>
-          If the purchase does not fit yet, saving at the typical surplus may take about
-          {{ plan.additionalSavingMonths }} month(s), until around
+          Suggested next step: wait about {{ plan.additionalSavingMonths }} month(s) after your
+          planned date. Your balance may reach the recommended savings buffer around
           {{ plan.earliestAffordableDate }}.
         </p>
-      } @else if (plan.estimatedBalanceAfterPurchase < 0) {
+      } @else if (!plan.canBuy) {
         <p>
-          The history does not show a positive monthly surplus, so a saving date cannot be
-          estimated.
+          Suggested next step: wait and build up your balance. Recent history does not show a
+          positive monthly surplus, so I can’t estimate when the recommended buffer will be restored.
         </p>
       }
       <p class="qualification">Balance as of {{ plan.balanceAsOf }}. {{ plan.qualification }}</p>
       <h3>About this estimate</h3>
       <p>{{ plan.explanation }}</p>
+      @if (isSaved(plan)) {
+        <p class="saved-confirmation" role="status">This calculation is saved to your account.</p>
+      } @else {
+        <button
+          class="custom-button"
+          type="button"
+          [disabled]="savingPlan()"
+          (click)="saveCurrentPlan()"
+        >
+          {{ savingPlan() ? 'Saving…' : 'Save calculation' }}
+        </button>
+      }
+    </section>
+  }
+
+  @if (savedPlans().length > 0 || savedPlansError()) {
+    <section class="planner-card" aria-labelledby="saved-plans-title">
+      <h2 id="saved-plans-title">Saved calculations</h2>
+      <p>These plans are saved to your account.</p>
+      @if (savedPlansError()) {
+        <p class="planner-error" role="alert">{{ savedPlansError() }}</p>
+      }
+      @if (savedPlans().length > 0) {
+        <ul class="saved-plan-list">
+          @for (saved of savedPlans(); track saved.id) {
+            <li class="saved-plan-row">
+              <div class="saved-plan-details">
+                <strong>{{ saved.plan.item }}</strong>
+                <span>
+                  {{ formatMoney(saved.plan.price, saved.plan.currency) }} · planned for
+                  {{ saved.plan.purchaseDate }}
+                </span>
+                <span>
+                  {{
+                    saved.plan.estimatedBalanceAfterPurchase >= 0 ? 'Yes, affordable' : 'Not yet'
+                  }}
+                  · saved {{ saved.savedAt | date: 'mediumDate' }}
+                </span>
+              </div>
+              <div class="saved-plan-actions">
+                <button type="button" class="custom-button" (click)="openSavedPlan(saved)">
+                  View
+                </button>
+                <button
+                  type="button"
+                  class="custom-button-inverse"
+                  [attr.aria-label]="'Delete saved calculation for ' + saved.plan.item"
+                  (click)="deleteSavedPlan(saved.id)"
+                >
+                  Delete
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
     </section>
   }
 </main>

@@ -151,9 +151,44 @@ details li {
 .purchase-verdict span {
   color: variables.$muted-color;
 }
+.saved-confirmation {
+  color: variables.$primary-color !important;
+  font-weight: 600;
+}
+.saved-plan-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.saved-plan-row {
+  align-items: center;
+  border-top: 1px solid variables.$border-color;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 1rem 0;
+}
+.saved-plan-details {
+  display: grid;
+  gap: 0.3rem;
+}
+.saved-plan-details span {
+  color: variables.$muted-color;
+  font-size: 0.9rem;
+}
+.saved-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 @keyframes planner-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .waiting-spinner { animation-duration: 2s; }
+  .waiting-spinner {
+    animation-duration: 2s;
+  }
 }

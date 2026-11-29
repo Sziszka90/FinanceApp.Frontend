@@ -1,8 +1,14 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { AuthenticationService } from 'src/services/authentication.service';
-import { TransactionApiService, type PurchasePlanJobStatus } from 'src/services/transactions.api.service';
+import { CurrencyEnum } from 'src/models/Enums/currency.enum';
+import { UserApiService } from 'src/services/user.api.service';
+import {
+  TransactionApiService,
+  type PurchasePlanJobStatus,
+  type SavedPurchasePlanDto
+} from 'src/services/transactions.api.service';
 
 interface PurchasePlan {
   item: string;
@@ -17,6 +23,8 @@ interface PurchasePlan {
   estimatedBalanceNow: number;
   estimatedBalanceBeforePurchase: number;
   estimatedBalanceAfterPurchase: number;
+  recommendedReserve: number;
+  canBuy: boolean;
   typicalMonthlyIncome: number;
   typicalMonthlySpending: number;
   typicalMonthlySurplus: number;
@@ -24,23 +32,32 @@ interface PurchasePlan {
   earliestAffordableDate: string | null;
   qualification: string;
   explanation: string;
-  canBuy: boolean;
+}
+
+interface SavedPurchasePlan {
+  id: string;
+  sourceCorrelationId: string;
+  savedAt: string;
+  plan: PurchasePlan;
 }
 
 @Component({
   selector: 'purchase-planner',
   standalone: true,
-  imports: [FormsModule],
+  imports: [DatePipe, FormsModule],
   templateUrl: './purchase-planner.component.html',
   styleUrl: './purchase-planner.component.scss'
 })
-export class PurchasePlannerComponent {
-  private authService = inject(AuthenticationService);
+export class PurchasePlannerComponent implements OnInit {
   private transactionApi = inject(TransactionApiService);
+  private userApi = inject(UserApiService);
 
   readonly result = signal<PurchasePlan | null>(null);
   readonly loading = signal(false);
+  readonly savingPlan = signal(false);
   readonly error = signal('');
+  readonly savedPlans = signal<SavedPurchasePlan[]>([]);
+  readonly savedPlansError = signal('');
   readonly waitingMessage = signal('Sending your request securely…');
   private pollTimer?: ReturnType<typeof setInterval>;
   readonly earliestDate = this.localDate(new Date());
@@ -53,9 +70,55 @@ export class PurchasePlannerComponent {
   price: number | null = null;
   currency = 'EUR';
   purchaseDate = this.earliestDate;
+  private activeCorrelationId: string | null = null;
 
-  async signOut(): Promise<void> {
-    await this.authService.logoutAsync();
+  ngOnInit(): void {
+    void this.loadSavedPlans();
+    this.userApi.getActiveUser().subscribe({
+      next: user => {
+        const currency = this.toCurrencyCode(user.baseCurrency);
+        if (this.currencies.includes(currency)) this.currency = currency;
+      }
+    });
+  }
+
+  async saveCurrentPlan(): Promise<void> {
+    const result = this.result();
+    if (!this.activeCorrelationId || !result || this.isSaved(result) || this.savingPlan()) return;
+    this.savingPlan.set(true);
+    try {
+      const saved = await firstValueFrom(this.transactionApi.savePurchasePlan(this.activeCorrelationId));
+      this.savedPlans.update(plans => [this.toSavedPlan(saved), ...plans.filter(plan => plan.id !== saved.id)]);
+      this.savedPlansError.set('');
+    } catch {
+      this.savedPlansError.set('This calculation could not be saved to your account. Please try again.');
+    } finally {
+      this.savingPlan.set(false);
+    }
+  }
+
+  isSaved(plan: PurchasePlan): boolean {
+    return this.savedPlans().some(saved => JSON.stringify(saved.plan) === JSON.stringify(plan));
+  }
+
+  openSavedPlan(saved: SavedPurchasePlan): void {
+    this.item = saved.plan.item;
+    this.price = saved.plan.price;
+    this.currency = saved.plan.currency;
+    this.purchaseDate = saved.plan.purchaseDate;
+    this.result.set(saved.plan);
+    this.activeCorrelationId = saved.sourceCorrelationId;
+    this.error.set('');
+  }
+
+  async deleteSavedPlan(id: string): Promise<void> {
+    try {
+      await firstValueFrom(this.transactionApi.deleteSavedPurchasePlan(id));
+      this.savedPlans.update(plans => plans.filter(saved => saved.id !== id));
+      this.savedPlansError.set('');
+    } catch {
+      this.savedPlansError.set('This calculation could not be deleted. Please try again.');
+    }
   }
 
   async calculate(): Promise<void> {
@@ -70,6 +133,7 @@ export class PurchasePlannerComponent {
     this.loading.set(true);
     this.error.set('');
     this.result.set(null);
+    this.activeCorrelationId = null;
     try {
       const queued = await firstValueFrom(
         this.transactionApi.submitPurchasePlan({
@@ -94,7 +158,7 @@ export class PurchasePlannerComponent {
 
       let status: PurchasePlanJobStatus;
       do {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await new Promise(resolve => setTimeout(resolve, 1000));
         status = await firstValueFrom(this.transactionApi.getPurchasePlanStatus(queued.correlationId));
       } while (status.status === 'queued' || status.status === 'processing');
 
@@ -102,10 +166,13 @@ export class PurchasePlannerComponent {
         throw new Error(status.error || 'The planner could not finish this request.');
       }
       this.result.set(JSON.parse(status.result) as PurchasePlan);
+      this.activeCorrelationId = queued.correlationId;
     } catch (error) {
-      this.error.set(error instanceof Error && error.message
-        ? error.message
-        : 'Purchase planning is temporarily unavailable. Please try again.');
+      this.error.set(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Purchase planning is temporarily unavailable. Please try again.'
+      );
     } finally {
       if (this.pollTimer) clearInterval(this.pollTimer);
       this.pollTimer = undefined;
@@ -117,11 +184,38 @@ export class PurchasePlannerComponent {
     return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount);
   }
 
+  private toCurrencyCode(value: CurrencyEnum | string): string {
+    if (typeof value === 'number') return CurrencyEnum[value];
+    const numericValue = Number(value);
+    if (Number.isInteger(numericValue) && numericValue >= 0 && numericValue < CurrencyEnum.XXX) {
+      return CurrencyEnum[numericValue as CurrencyEnum];
+    }
+    return value;
+  }
+
   private localDate(date: Date): string {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+  }
+
+  private async loadSavedPlans(): Promise<void> {
+    try {
+      const plans = await firstValueFrom(this.transactionApi.getSavedPurchasePlans());
+      this.savedPlans.set(plans.map(plan => this.toSavedPlan(plan)));
+    } catch {
+      this.savedPlansError.set('Saved calculations could not be loaded. Please try again later.');
+    }
+  }
+
+  private toSavedPlan(saved: SavedPurchasePlanDto): SavedPurchasePlan {
+    return {
+      id: saved.id,
+      sourceCorrelationId: saved.sourceCorrelationId,
+      savedAt: saved.savedAt,
+      plan: JSON.parse(saved.result) as PurchasePlan
+    };
   }
 }
 

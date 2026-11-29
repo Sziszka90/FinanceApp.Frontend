@@ -25,6 +25,13 @@ export interface PurchasePlanJobStatus {
   updatedAt: string;
 }
 
+export interface SavedPurchasePlanDto {
+  id: string;
+  sourceCorrelationId: string;
+  result: string;
+  savedAt: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -83,6 +90,26 @@ export class TransactionApiService {
 
   getPurchasePlanStatus(correlationId: string): Observable<PurchasePlanJobStatus> {
     return this.http.get<PurchasePlanJobStatus>(`${this.apiUrl}/api/v1/transactions/purchase-plan/${correlationId}`, {
+      withCredentials: true
+    });
+  }
+
+  savePurchasePlan(correlationId: string): Observable<SavedPurchasePlanDto> {
+    return this.http.post<SavedPurchasePlanDto>(
+      `${this.apiUrl}/api/v1/transactions/purchase-plan/${correlationId}/save`,
+      {},
+      { withCredentials: true }
+    );
+  }
+
+  getSavedPurchasePlans(): Observable<SavedPurchasePlanDto[]> {
+    return this.http.get<SavedPurchasePlanDto[]>(`${this.apiUrl}/api/v1/transactions/purchase-plan/saved`, {
+      withCredentials: true
+    });
+  }
+
+  deleteSavedPurchasePlan(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/api/v1/transactions/purchase-plan/saved/${id}`, {
       withCredentials: true
     });
   }
