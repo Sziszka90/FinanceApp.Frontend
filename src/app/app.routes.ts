@@ -42,13 +42,6 @@ const ResetPasswordGuard: CanActivateFn = async (route: ActivatedRouteSnapshot) 
   }
 };
 
-const DemoGuard: CanActivateFn = async () => {
-  const authService = inject(AuthenticationService);
-  const router = inject(Router);
-  const authenticated = await authService.isAuthenticatedAsync();
-  return authenticated && authService.isDemo() ? true : router.createUrlTree(['/login']);
-};
-
 export const routes: Routes = [
   { path: '', component: HomeComponent },
   { path: 'login', component: LoginComponent },
@@ -58,7 +51,7 @@ export const routes: Routes = [
   { path: 'transactions', component: TransactionComponent, canActivate: [AuthGuard] },
   { path: 'transactions-groups', component: TransactionGroupComponent, canActivate: [AuthGuard] },
   { path: 'spending-analytics', component: SpendingAnalyticsComponent, canActivate: [AuthGuard] },
-  { path: 'purchase-planner', component: PurchasePlannerComponent, canActivate: [DemoGuard] },
+  { path: 'purchase-planner', component: PurchasePlannerComponent, canActivate: [AuthGuard] },
   { path: 'validation-failed', component: ValidationFailedComponent },
   { path: 'reset-password', component: ResetPasswordComponent, canActivate: [ResetPasswordGuard] },
   { path: '**', component: NotFoundComponent }

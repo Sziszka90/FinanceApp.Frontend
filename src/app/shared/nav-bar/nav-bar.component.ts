@@ -19,7 +19,6 @@ export class NavBarComponent implements OnInit {
 
   showMenu = signal<boolean>(false);
   userLoggedIn = signal<boolean>(false);
-  readonly isDemo = this.authService.isDemo;
 
   ngOnInit() {
     this.authService.userLoggedIn.subscribe(isLoggedIn => {

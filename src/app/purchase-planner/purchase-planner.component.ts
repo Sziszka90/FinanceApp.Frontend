@@ -1,29 +1,30 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { AuthenticationService } from 'src/services/authentication.service';
-import { TransactionApiService } from 'src/services/transactions.api.service';
-
-interface SpendingGroup {
-  group: string;
-  classification: 'protected' | 'flexible';
-  monthlyAverage: number;
-}
+import { TransactionApiService, type PurchasePlanJobStatus } from 'src/services/transactions.api.service';
 
 interface PurchasePlan {
   item: string;
   price: number;
+  currency: string;
+  convertedPrice: number;
+  balanceCurrency: string;
   purchaseDate: string;
-  historyMonths: number;
+  balanceAsOf: string;
   historyThrough: string;
+  historyMonths: number;
   estimatedBalanceNow: number;
   estimatedBalanceBeforePurchase: number;
   estimatedBalanceAfterPurchase: number;
+  typicalMonthlyIncome: number;
+  typicalMonthlySpending: number;
   typicalMonthlySurplus: number;
   additionalSavingMonths: number | null;
   earliestAffordableDate: string | null;
   qualification: string;
-  suggestions: Array<{ group: string; monthlySaving: number; evidence: string }>;
+  explanation: string;
+  canBuy: boolean;
 }
 
 @Component({
@@ -33,125 +34,87 @@ interface PurchasePlan {
   templateUrl: './purchase-planner.component.html',
   styleUrl: './purchase-planner.component.scss'
 })
-export class PurchasePlannerComponent implements OnInit {
+export class PurchasePlannerComponent {
   private authService = inject(AuthenticationService);
   private transactionApi = inject(TransactionApiService);
 
-  readonly balance = signal<number | null>(null);
-  readonly balanceAsOf = signal('');
-  readonly historyMonths = signal(0);
-  readonly historyThrough = signal('');
-  readonly monthlySurplus = signal(0);
-  readonly spendingGroups = signal<SpendingGroup[]>([]);
   readonly result = signal<PurchasePlan | null>(null);
-  readonly loading = signal(true);
+  readonly loading = signal(false);
   readonly error = signal('');
+  readonly waitingMessage = signal('Sending your request securely…');
+  private pollTimer?: ReturnType<typeof setInterval>;
   readonly earliestDate = this.localDate(new Date());
-  readonly latestDate = this.localDate(new Date(new Date().getFullYear() + 5, new Date().getMonth(), new Date().getDate()));
+  readonly latestDate = this.localDate(
+    new Date(new Date().getFullYear() + 5, new Date().getMonth(), new Date().getDate())
+  );
+  readonly currencies = ['EUR', 'USD', 'GBP', 'HUF'];
 
   item = '';
   price: number | null = null;
+  currency = 'EUR';
   purchaseDate = this.earliestDate;
-
-  ngOnInit(): void {
-    void this.loadContext();
-  }
 
   async signOut(): Promise<void> {
     await this.authService.logoutAsync();
   }
 
-  calculate(): void {
-    if (!this.item.trim() || this.price === null || this.price <= 0 || !this.purchaseDate) return;
+  async calculate(): Promise<void> {
+    if (
+      !this.item.trim() ||
+      this.price === null ||
+      !Number.isFinite(this.price) ||
+      this.price <= 0 ||
+      !this.purchaseDate
+    )
+      return;
+    this.loading.set(true);
     this.error.set('');
-    const balance = this.balance();
-    if (balance === null) return;
-    const today = new Date();
-    const purchaseDate = new Date(`${this.purchaseDate}T00:00:00`);
-    const asOf = new Date(`${this.balanceAsOf()}T23:59:59`);
-    const daysToToday = Math.max(0, (today.getTime() - asOf.getTime()) / 86_400_000);
-    const daysToPurchase = Math.max(0, (purchaseDate.getTime() - asOf.getTime()) / 86_400_000);
-    const surplus = this.monthlySurplus();
-    const estimatedBalanceNow = Math.round((balance + surplus * daysToToday / 30.4375) * 100) / 100;
-    const estimatedBalanceBeforePurchase = Math.round((balance + surplus * daysToPurchase / 30.4375) * 100) / 100;
-    const estimatedBalanceAfterPurchase = Math.round((estimatedBalanceBeforePurchase - this.price) * 100) / 100;
-    const additionalSavingMonths = this.price > estimatedBalanceNow && surplus > 0
-      ? Math.ceil((this.price - estimatedBalanceNow) / surplus) : null;
-    const earliestAffordableDate = additionalSavingMonths === null ? null : this.localDate(new Date(
-      today.getFullYear(), today.getMonth() + additionalSavingMonths, today.getDate()
-    ));
-    const isStale = today.getTime() - asOf.getTime() > 45 * 86_400_000;
-    const qualification = isStale
-      ? `The demo history ends ${this.historyThrough()}. Later activity is estimated from its ${this.historyMonths()}-month average.`
-      : `Estimate uses ${this.historyMonths()} months of average income and spending.`;
-    const suggestions = this.spendingGroups()
-      .filter(group => group.classification === 'flexible')
-      .map(group => ({
-        group: group.group,
-        monthlySaving: Math.round(group.monthlyAverage * 0.25 * 100) / 100,
-        evidence: `25% of the ${this.historyMonths()}-month average of EUR ${group.monthlyAverage.toFixed(2)}/month.`
-      }));
-    this.result.set({
-      item: this.item.trim(), price: this.price, purchaseDate: this.purchaseDate,
-      historyMonths: this.historyMonths(), historyThrough: this.historyThrough(),
-      estimatedBalanceNow, estimatedBalanceBeforePurchase, estimatedBalanceAfterPurchase,
-      typicalMonthlySurplus: surplus, additionalSavingMonths, earliestAffordableDate,
-      qualification, suggestions
-    });
-  }
-
-  formatEur(amount: number): string {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR' }).format(amount);
-  }
-
-  private async loadContext(): Promise<void> {
+    this.result.set(null);
     try {
-      const [transactions, groups] = await Promise.all([
-        firstValueFrom(this.transactionApi.getAllTransactions()),
-        firstValueFrom(this.transactionApi.getAllTransactionGroups())
-      ]);
-      const from = new Date('2025-11-01T00:00:00Z');
-      const through = new Date('2026-10-31T23:59:59Z');
-      const history = transactions.filter(transaction => {
-        const date = new Date(transaction.transactionDate);
-        return date >= from && date <= through;
-      });
-      if (history.length === 0) throw new Error('Demo transactions are not available.');
-      const monthCount = new Set(history.map(transaction => {
-        const date = new Date(transaction.transactionDate);
-        return `${date.getUTCFullYear()}-${date.getUTCMonth()}`;
-      })).size;
-      const income = history.filter(transaction => String(transaction.transactionType) === 'Income')
-        .reduce((sum, transaction) => sum + transaction.value.amount, 0);
-      const expenses = history.filter(transaction => String(transaction.transactionType) === 'Expense')
-        .reduce((sum, transaction) => sum + transaction.value.amount, 0);
-      const groupById = new Map(groups.map(group => [group.id, group]));
-      const spending = new Map<string, number>();
-      for (const transaction of history.filter(item => String(item.transactionType) === 'Expense')) {
-        const group = transaction.transactionGroup ? groupById.get(transaction.transactionGroup.id) : undefined;
-        const name = group?.name ?? 'Unclassified';
-        spending.set(name, (spending.get(name) ?? 0) + transaction.value.amount);
+      const queued = await firstValueFrom(
+        this.transactionApi.submitPurchasePlan({
+          item: this.item.trim(),
+          price: this.price,
+          currency: this.currency,
+          purchaseDate: this.purchaseDate
+        })
+      );
+      const messages = [
+        'Sending your request securely…',
+        'Checking your balance and recent transactions…',
+        'Calculating the purchase impact…',
+        'Preparing your estimate…'
+      ];
+      let messageIndex = 0;
+      this.waitingMessage.set(messages[0]);
+      this.pollTimer = setInterval(() => {
+        messageIndex = (messageIndex + 1) % messages.length;
+        this.waitingMessage.set(messages[messageIndex]);
+      }, 1800);
+
+      let status: PurchasePlanJobStatus;
+      do {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        status = await firstValueFrom(this.transactionApi.getPurchasePlanStatus(queued.correlationId));
+      } while (status.status === 'queued' || status.status === 'processing');
+
+      if (status.status !== 'completed' || !status.result) {
+        throw new Error(status.error || 'The planner could not finish this request.');
       }
-      const classifiedGroups = Array.from(spending, ([name, total]) => {
-        const group = groups.find(item => item.name === name);
-        return {
-          group: name,
-          classification: group?.description === 'flexible' ? 'flexible' as const : 'protected' as const,
-          monthlyAverage: Math.round(total / monthCount * 100) / 100
-        };
-      }).sort((a, b) => a.group.localeCompare(b.group));
-      const averageSurplus = Math.round((income - expenses) / monthCount * 100) / 100;
-      this.historyMonths.set(monthCount);
-      this.historyThrough.set('2026-10-31');
-      this.balanceAsOf.set('2026-10-31');
-      this.balance.set(3000 + income - expenses);
-      this.monthlySurplus.set(averageSurplus);
-      this.spendingGroups.set(classifiedGroups);
+      this.result.set(JSON.parse(status.result) as PurchasePlan);
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'Demo financial data could not be loaded.');
+      this.error.set(error instanceof Error && error.message
+        ? error.message
+        : 'Purchase planning is temporarily unavailable. Please try again.');
     } finally {
+      if (this.pollTimer) clearInterval(this.pollTimer);
+      this.pollTimer = undefined;
       this.loading.set(false);
     }
+  }
+
+  formatMoney(amount: number, currency: string): string {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount);
   }
 
   private localDate(date: Date): string {
@@ -161,3 +124,5 @@ export class PurchasePlannerComponent implements OnInit {
     return `${year}-${month}-${day}`;
   }
 }
+
+export type { PurchasePlan };

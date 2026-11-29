@@ -17,6 +17,14 @@ import {
 } from 'src/models/TransactionDtos/transaction-cursor-page.dto';
 import { PdfImportStatusDto } from 'src/models/TransactionDtos/pdf-import-status.dto';
 
+export interface PurchasePlanJobStatus {
+  correlationId: string;
+  status: 'queued' | 'processing' | 'completed' | 'failed';
+  result: string | null;
+  error: string | null;
+  updatedAt: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -58,6 +66,23 @@ export class TransactionApiService {
 
     return this.http.get<TransactionCursorPageDto>(`${this.apiUrl}/api/v1/transactions/page`, {
       params,
+      withCredentials: true
+    });
+  }
+
+  submitPurchasePlan(request: {
+    item: string;
+    price: number;
+    currency: string;
+    purchaseDate: string;
+  }): Observable<{ correlationId: string }> {
+    return this.http.post<{ correlationId: string }>(`${this.apiUrl}/api/v1/transactions/purchase-plan`, request, {
+      withCredentials: true
+    });
+  }
+
+  getPurchasePlanStatus(correlationId: string): Observable<PurchasePlanJobStatus> {
+    return this.http.get<PurchasePlanJobStatus>(`${this.apiUrl}/api/v1/transactions/purchase-plan/${correlationId}`, {
       withCredentials: true
     });
   }

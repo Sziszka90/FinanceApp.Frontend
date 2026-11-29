@@ -1,79 +1,141 @@
 <main class="main-container planner-page">
   <header class="page-heading">
     <div>
-      <p class="page-eyebrow">SHARED DEMO · READ ONLY</p>
+      <p class="page-eyebrow">SHARED DEMO</p>
       <h1>Purchase planner</h1>
-      <p class="page-description">Explore a purchase with synthetic finances. Your inputs and results are temporary.</p>
+      <p class="page-description">
+        Explore a purchase with synthetic finances. Your inputs and results are temporary.
+      </p>
     </div>
-    <button type="button" class="custom-button-inverse" (click)="signOut()">Sign out of demo</button>
+    <button type="button" class="custom-button-inverse" (click)="signOut()">
+      Sign out of demo
+    </button>
   </header>
 
-  @if (loading()) {
-    <p role="status">Loading demo finances…</p>
-  } @else if (balance() !== null) {
-    <section class="planner-card" aria-labelledby="demo-balance-title">
-      <div class="card-heading">
-        <div>
-          <p class="page-eyebrow">DEMO BALANCE</p>
-          <h2 id="demo-balance-title">{{ formatEur(balance()!) }}</h2>
-        </div>
-        <span class="date-label">As of {{ balanceAsOf() }}</span>
-      </div>
-      <p>This demo balance is calculated from a EUR 3,000 opening balance as of 2025-11-01. It is separate from the demo login and is not a live bank account balance.</p>
-      <p>History covers {{ historyMonths() }} months, through {{ historyThrough() }}. Typical monthly surplus: <strong>{{ formatEur(monthlySurplus()) }}</strong>.</p>
-      <details>
-        <summary>Spending groups and monthly averages</summary>
-        <ul>
-          @for (group of spendingGroups(); track group.group) {
-            <li>{{ group.group }} · {{ formatEur(group.monthlyAverage) }}/month · {{ group.classification }}</li>
+  <section class="planner-card" aria-labelledby="plan-title">
+    <h2 id="plan-title">What are you planning to buy?</h2>
+    <form class="planner-form" #purchaseForm="ngForm" (ngSubmit)="calculate()">
+      <label class="full-width" for="item">
+        Item
+        <input
+          id="item"
+          name="item"
+          type="text"
+          maxlength="120"
+          required
+          [(ngModel)]="item"
+          placeholder="e.g. bicycle"
+        />
+      </label>
+      <label for="price">
+        Price
+        <input
+          id="price"
+          name="price"
+          type="number"
+          min="0.01"
+          max="1000000"
+          step="0.01"
+          required
+          [(ngModel)]="price"
+        />
+      </label>
+      <label for="currency">
+        Currency
+        <select id="currency" name="currency" required [(ngModel)]="currency">
+          @for (option of currencies; track option) {
+            <option [value]="option">{{ option }}</option>
           }
-        </ul>
-        <p>Groceries are protected; the planner does not treat them as freely reducible.</p>
-      </details>
-    </section>
+        </select>
+      </label>
+      <label class="full-width" for="purchaseDate">
+        Planned purchase date
+        <input
+          id="purchaseDate"
+          name="purchaseDate"
+          type="date"
+          [min]="earliestDate"
+          [max]="latestDate"
+          required
+          [(ngModel)]="purchaseDate"
+        />
+      </label>
+      <button class="custom-button" type="submit" [disabled]="!purchaseForm.valid || loading()">
+        {{ loading() ? 'Calculating…' : 'Calculate plan' }}
+      </button>
+    </form>
+  </section>
 
-    <section class="planner-card" aria-labelledby="plan-title">
-      <h2 id="plan-title">What are you planning to buy?</h2>
-      <form class="planner-form" #purchaseForm="ngForm" (ngSubmit)="calculate()">
-        <label class="full-width" for="item">Item
-          <input id="item" name="item" type="text" maxlength="120" required [(ngModel)]="item" placeholder="e.g. bicycle" />
-        </label>
-        <label for="price">Price (EUR)
-          <input id="price" name="price" type="number" min="0.01" max="1000000" step="0.01" required [(ngModel)]="price" />
-        </label>
-        <label class="full-width" for="purchaseDate">Planned purchase date
-          <input id="purchaseDate" name="purchaseDate" type="date" [min]="earliestDate" [max]="latestDate" required [(ngModel)]="purchaseDate" />
-        </label>
-        <button class="custom-button" type="submit" [disabled]="!purchaseForm.valid">Calculate plan</button>
-      </form>
+  @if (loading()) {
+    <section class="planner-card waiting-card" role="status" aria-live="polite">
+      <span class="waiting-spinner" aria-hidden="true"></span>
+      <div>
+        <h2>Building your plan</h2>
+        <p>{{ waitingMessage() }}</p>
+      </div>
     </section>
   }
 
-  @if (error()) { <p class="planner-error" role="alert">{{ error() }}</p> }
+  @if (error()) {
+    <p class="planner-error" role="alert">{{ error() }}</p>
+  }
 
   @if (result(); as plan) {
     <section class="planner-card" aria-labelledby="plan-result-title" aria-live="polite">
       <p class="page-eyebrow">ESTIMATE FOR {{ plan.purchaseDate }}</p>
       <h2 id="plan-result-title">{{ plan.item }}</h2>
-      <div class="metrics">
-        <div><span>Estimated balance now</span><strong>{{ formatEur(plan.estimatedBalanceNow) }}</strong></div>
-        <div><span>Estimated balance before purchase</span><strong>{{ formatEur(plan.estimatedBalanceBeforePurchase) }}</strong></div>
-        <div><span>Estimated balance after purchase</span><strong>{{ formatEur(plan.estimatedBalanceAfterPurchase) }}</strong></div>
-        <div><span>Typical monthly surplus</span><strong>{{ formatEur(plan.typicalMonthlySurplus) }}</strong></div>
+      <div class="purchase-verdict" [class.can-buy]="plan.canBuy" [class.wait-to-buy]="!plan.canBuy">
+        <strong>{{ plan.canBuy ? 'This purchase fits the estimate' : 'This purchase does not fit yet' }}</strong>
+        <span>Based on an estimated balance of {{ formatMoney(plan.estimatedBalanceAfterPurchase, plan.balanceCurrency) }} after purchase.</span>
       </div>
-      @if (plan.additionalSavingMonths !== null) {
-        <p>At the typical surplus, saving for about {{ plan.additionalSavingMonths }} month(s) from now may be needed, until around {{ plan.earliestAffordableDate }}.</p>
-      } @else if (plan.estimatedBalanceAfterPurchase < 0) {
-        <p>The history does not show a positive monthly surplus, so a saving date cannot be estimated.</p>
-      }
-      <p class="qualification">{{ plan.qualification }}</p>
-      <h3>Optional savings ideas</h3>
-      <ul class="suggestions">
-        @for (suggestion of plan.suggestions; track suggestion.group) {
-          <li><strong>{{ suggestion.group }}: up to {{ formatEur(suggestion.monthlySaving) }}/month</strong><span>{{ suggestion.evidence }}</span></li>
+      <p>
+        Purchase price: {{ formatMoney(plan.price, plan.currency) }}
+        @if (plan.currency !== plan.balanceCurrency) {
+          (about {{ formatMoney(plan.convertedPrice, plan.balanceCurrency) }} at the available rate)
         }
-      </ul>
-      <p class="evidence-note">Based on {{ plan.historyMonths }} months of demo transactions through {{ plan.historyThrough }}. Suggestions are limited to flexible groups.</p>
+      </p>
+      <div class="metrics">
+        <div>
+          <span>Estimated balance now</span>
+          <strong>{{ formatMoney(plan.estimatedBalanceNow, plan.balanceCurrency) }}</strong>
+        </div>
+        <div>
+          <span>Estimated balance before purchase</span>
+          <strong>
+            {{ formatMoney(plan.estimatedBalanceBeforePurchase, plan.balanceCurrency) }}
+          </strong>
+        </div>
+        <div>
+          <span>Estimated balance after purchase</span>
+          <strong>
+            {{ formatMoney(plan.estimatedBalanceAfterPurchase, plan.balanceCurrency) }}
+          </strong>
+        </div>
+        <div>
+          <span>Typical monthly surplus</span>
+          <strong>{{ formatMoney(plan.typicalMonthlySurplus, plan.balanceCurrency) }}</strong>
+        </div>
+      </div>
+      <p>
+        Typical monthly income {{ formatMoney(plan.typicalMonthlyIncome, plan.balanceCurrency) }};
+        spending {{ formatMoney(plan.typicalMonthlySpending, plan.balanceCurrency) }}. Based on
+        {{ plan.historyMonths }} months of transactions through {{ plan.historyThrough }}.
+      </p>
+      @if (plan.additionalSavingMonths !== null) {
+        <p>
+          If the purchase does not fit yet, saving at the typical surplus may take about
+          {{ plan.additionalSavingMonths }} month(s), until around
+          {{ plan.earliestAffordableDate }}.
+        </p>
+      } @else if (plan.estimatedBalanceAfterPurchase < 0) {
+        <p>
+          The history does not show a positive monthly surplus, so a saving date cannot be
+          estimated.
+        </p>
+      }
+      <p class="qualification">Balance as of {{ plan.balanceAsOf }}. {{ plan.qualification }}</p>
+      <h3>About this estimate</h3>
+      <p>{{ plan.explanation }}</p>
     </section>
   }
 </main>

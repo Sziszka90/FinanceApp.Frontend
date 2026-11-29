@@ -1,28 +1,159 @@
-@use 'base/variables' as variables;
+@use "base/variables" as variables;
 
-.planner-page { max-width: 960px; margin: 0 auto; }
-.planner-card { background: variables.$surface-background; border: 1px solid variables.$border-color; border-radius: 14px; margin-bottom: 1.25rem; padding: clamp(1.25rem, 3vw, 2rem); }
-.planner-card h2 { margin: 0 0 1rem; }
-.planner-card p { color: variables.$muted-color; line-height: 1.6; }
-.card-heading { align-items: start; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; }
-.card-heading h2 { color: variables.$text-color; font-size: 2rem; }
-.date-label { color: variables.$muted-color; font-size: 0.85rem; }
-details { margin-top: 1rem; }
-summary { cursor: pointer; font-weight: 600; }
-details ul { columns: 2; padding-left: 1.25rem; }
-details li { break-inside: avoid; margin: 0.5rem 0; }
-.planner-form { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.planner-form label { display: grid; gap: 0.4rem; font-weight: 600; }
-.planner-form input, .planner-form select { background: variables.$navigation-background; border: 1px solid variables.$border-color; border-radius: 8px; color: variables.$text-color; font: inherit; min-height: 42px; padding: 0.65rem; width: 100%; }
-.planner-form .full-width { grid-column: 1 / -1; }
-.planner-form button { justify-self: start; }
-.metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin: 1rem 0; }
-.metrics div { background: variables.$navigation-background; border: 1px solid variables.$border-color; border-radius: 8px; display: grid; gap: 0.35rem; padding: 1rem; }
-.metrics span, .evidence-note { color: variables.$muted-color; font-size: 0.85rem; }
-.metrics strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
-.qualification { border-left: 3px solid variables.$primary-color; padding-left: 0.75rem; }
-.suggestions { list-style: none; padding: 0; }
-.suggestions li { display: grid; gap: 0.25rem; padding: 0.7rem 0; border-top: 1px solid variables.$border-color; }
-.suggestions span { color: variables.$muted-color; font-size: 0.85rem; }
-.planner-error { color: variables.$red-color; }
-@media (max-width: 600px) { .planner-form, .metrics { grid-template-columns: 1fr; } details ul { columns: 1; } }
+.planner-page {
+  max-width: 960px;
+  margin: 0 auto;
+}
+.planner-card {
+  background: variables.$surface-background;
+  border: 1px solid variables.$border-color;
+  border-radius: 14px;
+  margin-bottom: 1.25rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+.planner-card h2 {
+  margin: 0 0 1rem;
+}
+.planner-card p {
+  color: variables.$muted-color;
+  line-height: 1.6;
+}
+.card-heading {
+  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.card-heading h2 {
+  color: variables.$text-color;
+  font-size: 2rem;
+}
+.date-label {
+  color: variables.$muted-color;
+  font-size: 0.85rem;
+}
+details {
+  margin-top: 1rem;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+details ul {
+  columns: 2;
+  padding-left: 1.25rem;
+}
+details li {
+  break-inside: avoid;
+  margin: 0.5rem 0;
+}
+.planner-form {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.planner-form label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+.planner-form input,
+.planner-form select {
+  background: variables.$navigation-background;
+  border: 1px solid variables.$border-color;
+  border-radius: 8px;
+  color: variables.$text-color;
+  font: inherit;
+  min-height: 42px;
+  padding: 0.65rem;
+  width: 100%;
+}
+.planner-form .full-width {
+  grid-column: 1 / -1;
+}
+.planner-form button {
+  justify-self: start;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+.metrics div {
+  background: variables.$navigation-background;
+  border: 1px solid variables.$border-color;
+  border-radius: 8px;
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem;
+}
+.metrics span,
+.evidence-note {
+  color: variables.$muted-color;
+  font-size: 0.85rem;
+}
+.metrics strong {
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+.qualification {
+  border-left: 3px solid variables.$primary-color;
+  padding-left: 0.75rem;
+}
+.planner-error {
+  color: variables.$red-color;
+}
+@media (max-width: 600px) {
+  .planner-form,
+  .metrics {
+    grid-template-columns: 1fr;
+  }
+  details ul {
+    columns: 1;
+  }
+}
+
+.waiting-card {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+}
+.waiting-card h2,
+.waiting-card p {
+  margin: 0;
+}
+.waiting-card p {
+  margin-top: 0.35rem;
+}
+.waiting-spinner {
+  animation: planner-spin 0.9s linear infinite;
+  border: 3px solid variables.$border-color;
+  border-radius: 50%;
+  border-top-color: variables.$primary-color;
+  flex: 0 0 2rem;
+  height: 2rem;
+  width: 2rem;
+}
+.purchase-verdict {
+  border-left: 4px solid variables.$red-color;
+  background: variables.$navigation-background;
+  border-radius: 8px;
+  display: grid;
+  gap: 0.3rem;
+  margin: 1rem 0;
+  padding: 1rem;
+}
+.purchase-verdict.can-buy {
+  border-left-color: variables.$primary-color;
+}
+.purchase-verdict span {
+  color: variables.$muted-color;
+}
+@keyframes planner-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waiting-spinner { animation-duration: 2s; }
+}
