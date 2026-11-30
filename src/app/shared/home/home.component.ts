@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurrencyEnum } from 'src/models/Enums/currency.enum';
@@ -39,7 +39,6 @@ interface MonthlySnapshot {
 })
 export class HomeComponent implements OnInit {
   private authenticationService = inject(AuthenticationService);
-  private router = inject(Router);
   private transactionApiService = inject(TransactionApiService);
   private notificationService = inject(NotificationService);
   private userApiService = inject(UserApiService);
@@ -73,10 +72,19 @@ export class HomeComponent implements OnInit {
     this.demoLoading.set(true);
     this.demoError.set('');
     try {
-      await this.authenticationService.demoLoginAsync();
-      await this.router.navigate(['/']);
+      const isAuthenticated =
+        this.authenticationService.userLoggedIn.value ||
+        await this.authenticationService.isAuthenticatedAsync();
+
+      if (!isAuthenticated) {
+        await this.authenticationService.demoLoginAsync();
+      }
+
+      this.authenticated.set(true);
+      await this.loadSnapshot();
     } catch {
       this.demoError.set('Demo sign-in is unavailable. Please try again.');
+    } finally {
       this.demoLoading.set(false);
     }
   }

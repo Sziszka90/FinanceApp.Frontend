@@ -112,9 +112,9 @@ export class UpdateTransactionModalComponent extends BaseComponent implements On
           name: transaction.name,
           description: transaction.description ?? '',
           value: transaction.value.amount,
-          currency: transaction.value.currency,
+          currency: this.toCurrencyEnum(transaction.value.currency),
           transactionDate: new Date(transaction.transactionDate),
-          transactionType: transaction.transactionType,
+          transactionType: this.toTransactionType(transaction.transactionType),
           group: transaction.transactionGroup ?? null
         });
 
@@ -133,6 +133,28 @@ export class UpdateTransactionModalComponent extends BaseComponent implements On
 
   compareCategoryObjects(object1: any, object2: any) {
     return object1.id == object2.id;
+  }
+
+  private toCurrencyEnum(value: CurrencyEnum | string): CurrencyEnum | null {
+    const normalized = String(value).trim().toUpperCase();
+    const byName = this.currencyOptions.find(option => CurrencyEnum[option] === normalized);
+    if (byName !== undefined) return byName;
+
+    const numericValue = Number(value);
+    return Number.isInteger(numericValue) && this.currencyOptions.includes(numericValue as CurrencyEnum)
+      ? numericValue as CurrencyEnum
+      : null;
+  }
+
+  private toTransactionType(value: TransactionTypeEnum | string): TransactionTypeEnum | null {
+    const normalized = String(value).trim().toLowerCase();
+    const byName = this.typeOptions.find(option => option.name.toLowerCase() === normalized);
+    if (byName) return byName.value;
+
+    const numericValue = Number(value);
+    return this.typeOptions.some(option => option.value === numericValue)
+      ? numericValue as TransactionTypeEnum
+      : null;
   }
 
 }

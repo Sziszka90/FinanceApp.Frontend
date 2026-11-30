@@ -39,7 +39,15 @@
       </label>
       <label for="currency">
         Currency
-        <select id="currency" name="currency" required [(ngModel)]="currency">
+        <select
+          id="currency"
+          name="currency"
+          required
+          [disabled]="!currencyPreferenceLoaded()"
+          [(ngModel)]="currency">
+          @if (!currencyPreferenceLoaded()) {
+            <option value="" disabled>Loading profile currency…</option>
+          }
           @for (option of currencies; track option) {
             <option [value]="option">{{ option }}</option>
           }
@@ -47,17 +55,26 @@
       </label>
       <label class="full-width" for="purchaseDate">
         Planned purchase date
-        <input
-          id="purchaseDate"
-          name="purchaseDate"
-          type="date"
-          [min]="earliestDate"
-          [max]="latestDate"
-          required
-          [(ngModel)]="purchaseDate"
-        />
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            id="purchaseDate"
+            name="purchaseDate"
+            matInput
+            [matDatepicker]="purchaseDatePicker"
+            [min]="earliestDate"
+            [max]="latestDate"
+            required
+            [(ngModel)]="purchaseDate"
+            placeholder="Select a date"
+          />
+          <mat-datepicker-toggle matIconSuffix [for]="purchaseDatePicker"></mat-datepicker-toggle>
+          <mat-datepicker #purchaseDatePicker></mat-datepicker>
+        </mat-form-field>
       </label>
-      <button class="custom-button" type="submit" [disabled]="!purchaseForm.valid || loading()">
+      <button
+        class="custom-button"
+        type="submit"
+        [disabled]="!purchaseForm.valid || !currencyPreferenceLoaded() || loading()">
         {{ loading() ? 'Calculating…' : 'Calculate plan' }}
       </button>
     </form>

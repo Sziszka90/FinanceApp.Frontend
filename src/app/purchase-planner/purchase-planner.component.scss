@@ -58,8 +58,11 @@ details li {
   gap: 0.4rem;
   font-weight: 600;
 }
-.planner-form input,
-.planner-form select {
+.planner-form mat-form-field {
+  width: 100%;
+}
+.planner-form label > input,
+.planner-form label > select {
   background: variables.$navigation-background;
   border: 1px solid variables.$border-color;
   border-radius: 8px;

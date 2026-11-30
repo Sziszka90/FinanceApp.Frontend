@@ -1,6 +1,9 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
 import { CurrencyEnum } from 'src/models/Enums/currency.enum';
 import { UserApiService } from 'src/services/user.api.service';
@@ -44,7 +47,7 @@ interface SavedPurchasePlan {
 @Component({
   selector: 'purchase-planner',
   standalone: true,
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, MatDatepickerModule, MatFormFieldModule, MatInputModule],
   templateUrl: './purchase-planner.component.html',
   styleUrl: './purchase-planner.component.scss'
 })
@@ -59,17 +62,18 @@ export class PurchasePlannerComponent implements OnInit {
   readonly savedPlans = signal<SavedPurchasePlan[]>([]);
   readonly savedPlansError = signal('');
   readonly waitingMessage = signal('Sending your request securely…');
+  readonly currencyPreferenceLoaded = signal(false);
   private pollTimer?: ReturnType<typeof setInterval>;
-  readonly earliestDate = this.localDate(new Date());
-  readonly latestDate = this.localDate(
+  readonly earliestDate = this.startOfDay(new Date());
+  readonly latestDate = this.startOfDay(
     new Date(new Date().getFullYear() + 5, new Date().getMonth(), new Date().getDate())
   );
   readonly currencies = ['EUR', 'USD', 'GBP', 'HUF'];
 
   item = '';
   price: number | null = null;
-  currency = 'EUR';
-  purchaseDate = this.earliestDate;
+  currency = '';
+  purchaseDate: Date | null = this.earliestDate;
   private activeCorrelationId: string | null = null;
 
   ngOnInit(): void {
@@ -77,7 +81,12 @@ export class PurchasePlannerComponent implements OnInit {
     this.userApi.getActiveUser().subscribe({
       next: user => {
         const currency = this.toCurrencyCode(user.baseCurrency);
-        if (this.currencies.includes(currency)) this.currency = currency;
+        this.currency = this.currencies.includes(currency) ? currency : 'EUR';
+        this.currencyPreferenceLoaded.set(true);
+      },
+      error: () => {
+        this.currency = 'EUR';
+        this.currencyPreferenceLoaded.set(true);
       }
     });
   }
@@ -105,7 +114,7 @@ export class PurchasePlannerComponent implements OnInit {
     this.item = saved.plan.item;
     this.price = saved.plan.price;
     this.currency = saved.plan.currency;
-    this.purchaseDate = saved.plan.purchaseDate;
+    this.purchaseDate = this.parseLocalDate(saved.plan.purchaseDate);
     this.result.set(saved.plan);
     this.activeCorrelationId = saved.sourceCorrelationId;
     this.error.set('');
@@ -122,12 +131,14 @@ export class PurchasePlannerComponent implements OnInit {
   }
 
   async calculate(): Promise<void> {
+    const purchaseDate = this.purchaseDate;
     if (
       !this.item.trim() ||
+      !this.currencyPreferenceLoaded() ||
       this.price === null ||
       !Number.isFinite(this.price) ||
       this.price <= 0 ||
-      !this.purchaseDate
+      !purchaseDate
     )
       return;
     this.loading.set(true);
@@ -140,7 +151,7 @@ export class PurchasePlannerComponent implements OnInit {
           item: this.item.trim(),
           price: this.price,
           currency: this.currency,
-          purchaseDate: this.purchaseDate
+          purchaseDate: this.localDate(purchaseDate)
         })
       );
       const messages = [
@@ -198,6 +209,15 @@ export class PurchasePlannerComponent implements OnInit {
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+  }
+
+  private startOfDay(date: Date): Date {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  }
+
+  private parseLocalDate(value: string): Date {
+    const [year, month, day] = value.split('-').map(Number);
+    return new Date(year, month - 1, day);
   }
 
   private async loadSavedPlans(): Promise<void> {
