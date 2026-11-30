@@ -124,12 +124,12 @@ export class ProfileComponent extends BaseComponent implements OnInit {
   }
 
   private toCurrencyEnum(value: CurrencyEnum | string | undefined): CurrencyEnum {
-    if (typeof value === 'number') return value;
-    if (value && value in CurrencyEnum && typeof CurrencyEnum[value as keyof typeof CurrencyEnum] === 'number') {
-      return CurrencyEnum[value as keyof typeof CurrencyEnum] as CurrencyEnum;
-    }
+    const normalized = String(value ?? '').trim().toUpperCase();
+    const byName = this.currencyOptions.find(option => CurrencyEnum[option] === normalized);
+    if (byName !== undefined) return byName;
+
     const numericValue = Number(value);
-    return Number.isInteger(numericValue) && numericValue >= 0 && numericValue < CurrencyEnum.XXX
+    return Number.isInteger(numericValue) && this.currencyOptions.includes(numericValue as CurrencyEnum)
       ? (numericValue as CurrencyEnum)
       : CurrencyEnum.EUR;
   }
@@ -141,7 +141,7 @@ export class ProfileComponent extends BaseComponent implements OnInit {
         this.profileModel.update(model => ({
           ...model,
           userName: user.userName,
-          currency: user.baseCurrency
+          currency: this.toCurrencyEnum(user.baseCurrency)
         }));
         this.openingBalance.set(user.openingBalance ?? 0);
         this.openingBalanceAsOf.set(user.openingBalanceAsOf ?? localToday);

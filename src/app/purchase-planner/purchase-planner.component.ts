@@ -6,36 +6,10 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
 import { CurrencyEnum } from 'src/models/Enums/currency.enum';
+import type { PurchasePlan } from 'src/models/TransactionDtos/purchase-plan.dto';
+import { PurchasePlanJobService } from 'src/services/purchase-plan-job.service';
 import { UserApiService } from 'src/services/user.api.service';
-import {
-  TransactionApiService,
-  type PurchasePlanJobStatus,
-  type SavedPurchasePlanDto
-} from 'src/services/transactions.api.service';
-
-interface PurchasePlan {
-  item: string;
-  price: number;
-  currency: string;
-  convertedPrice: number;
-  balanceCurrency: string;
-  purchaseDate: string;
-  balanceAsOf: string;
-  historyThrough: string;
-  historyMonths: number;
-  estimatedBalanceNow: number;
-  estimatedBalanceBeforePurchase: number;
-  estimatedBalanceAfterPurchase: number;
-  recommendedReserve: number;
-  canBuy: boolean;
-  typicalMonthlyIncome: number;
-  typicalMonthlySpending: number;
-  typicalMonthlySurplus: number;
-  additionalSavingMonths: number | null;
-  earliestAffordableDate: string | null;
-  qualification: string;
-  explanation: string;
-}
+import { TransactionApiService, type SavedPurchasePlanDto } from 'src/services/transactions.api.service';
 
 interface SavedPurchasePlan {
   id: string;
@@ -54,16 +28,16 @@ interface SavedPurchasePlan {
 export class PurchasePlannerComponent implements OnInit {
   private transactionApi = inject(TransactionApiService);
   private userApi = inject(UserApiService);
+  private purchasePlanJob = inject(PurchasePlanJobService);
 
-  readonly result = signal<PurchasePlan | null>(null);
-  readonly loading = signal(false);
+  readonly result = this.purchasePlanJob.result;
+  readonly loading = this.purchasePlanJob.loading;
   readonly savingPlan = signal(false);
-  readonly error = signal('');
+  readonly error = this.purchasePlanJob.error;
   readonly savedPlans = signal<SavedPurchasePlan[]>([]);
   readonly savedPlansError = signal('');
-  readonly waitingMessage = signal('Sending your request securely…');
+  readonly waitingMessage = this.purchasePlanJob.waitingMessage;
   readonly currencyPreferenceLoaded = signal(false);
-  private pollTimer?: ReturnType<typeof setInterval>;
   readonly earliestDate = this.startOfDay(new Date());
   readonly latestDate = this.startOfDay(
     new Date(new Date().getFullYear() + 5, new Date().getMonth(), new Date().getDate())
@@ -74,7 +48,6 @@ export class PurchasePlannerComponent implements OnInit {
   price: number | null = null;
   currency = '';
   purchaseDate: Date | null = this.earliestDate;
-  private activeCorrelationId: string | null = null;
 
   ngOnInit(): void {
     void this.loadSavedPlans();
@@ -93,10 +66,11 @@ export class PurchasePlannerComponent implements OnInit {
 
   async saveCurrentPlan(): Promise<void> {
     const result = this.result();
-    if (!this.activeCorrelationId || !result || this.isSaved(result) || this.savingPlan()) return;
+    const correlationId = this.purchasePlanJob.correlationId();
+    if (!correlationId || !result || this.isSaved(result) || this.savingPlan()) return;
     this.savingPlan.set(true);
     try {
-      const saved = await firstValueFrom(this.transactionApi.savePurchasePlan(this.activeCorrelationId));
+      const saved = await firstValueFrom(this.transactionApi.savePurchasePlan(correlationId));
       this.savedPlans.update(plans => [this.toSavedPlan(saved), ...plans.filter(plan => plan.id !== saved.id)]);
       this.savedPlansError.set('');
     } catch {
@@ -115,9 +89,7 @@ export class PurchasePlannerComponent implements OnInit {
     this.price = saved.plan.price;
     this.currency = saved.plan.currency;
     this.purchaseDate = this.parseLocalDate(saved.plan.purchaseDate);
-    this.result.set(saved.plan);
-    this.activeCorrelationId = saved.sourceCorrelationId;
-    this.error.set('');
+    this.purchasePlanJob.showPlan(saved.plan, saved.sourceCorrelationId);
   }
 
   async deleteSavedPlan(id: string): Promise<void> {
@@ -141,54 +113,12 @@ export class PurchasePlannerComponent implements OnInit {
       !purchaseDate
     )
       return;
-    this.loading.set(true);
-    this.error.set('');
-    this.result.set(null);
-    this.activeCorrelationId = null;
-    try {
-      const queued = await firstValueFrom(
-        this.transactionApi.submitPurchasePlan({
-          item: this.item.trim(),
-          price: this.price,
-          currency: this.currency,
-          purchaseDate: this.localDate(purchaseDate)
-        })
-      );
-      const messages = [
-        'Sending your request securely…',
-        'Checking your balance and recent transactions…',
-        'Calculating the purchase impact…',
-        'Preparing your estimate…'
-      ];
-      let messageIndex = 0;
-      this.waitingMessage.set(messages[0]);
-      this.pollTimer = setInterval(() => {
-        messageIndex = (messageIndex + 1) % messages.length;
-        this.waitingMessage.set(messages[messageIndex]);
-      }, 1800);
-
-      let status: PurchasePlanJobStatus;
-      do {
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        status = await firstValueFrom(this.transactionApi.getPurchasePlanStatus(queued.correlationId));
-      } while (status.status === 'queued' || status.status === 'processing');
-
-      if (status.status !== 'completed' || !status.result) {
-        throw new Error(status.error || 'The planner could not finish this request.');
-      }
-      this.result.set(JSON.parse(status.result) as PurchasePlan);
-      this.activeCorrelationId = queued.correlationId;
-    } catch (error) {
-      this.error.set(
-        error instanceof Error && error.message
-          ? error.message
-          : 'Purchase planning is temporarily unavailable. Please try again.'
-      );
-    } finally {
-      if (this.pollTimer) clearInterval(this.pollTimer);
-      this.pollTimer = undefined;
-      this.loading.set(false);
-    }
+    await this.purchasePlanJob.start({
+      item: this.item.trim(),
+      price: this.price,
+      currency: this.currency,
+      purchaseDate: this.localDate(purchaseDate)
+    });
   }
 
   formatMoney(amount: number, currency: string): string {
@@ -239,4 +169,4 @@ export class PurchasePlannerComponent implements OnInit {
   }
 }
 
-export type { PurchasePlan };
+export type { PurchasePlan } from 'src/models/TransactionDtos/purchase-plan.dto';
