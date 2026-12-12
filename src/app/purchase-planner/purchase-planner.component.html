@@ -53,7 +53,22 @@
           }
         </select>
       </label>
-      <label class="full-width" for="purchaseDate">
+      <label for="minimumBalance">
+        Minimum balance to keep
+        {{ balanceCurrency() ? '(' + balanceCurrency() + ')' : 'in your account currency' }}
+        <input
+          id="minimumBalance"
+          name="minimumBalance"
+          type="number"
+          min="0"
+          max="999999999999.99"
+          step="0.01"
+          required
+          [(ngModel)]="minimumBalance"
+          placeholder="e.g. 300"
+        />
+      </label>
+      <label for="purchaseDate">
         Planned purchase date
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <input
@@ -99,21 +114,19 @@
       <p class="page-eyebrow">ESTIMATE FOR {{ plan.purchaseDate }}</p>
       <h2 id="plan-result-title">{{ plan.item }}</h2>
       <div class="purchase-verdict" [class.can-buy]="plan.canBuy">
-        @if (plan.canBuy) {
-          <strong>Yes — you can afford it on {{ plan.purchaseDate }}</strong>
-          <span>
-            Estimated balance after the purchase:
-            {{ formatMoney(plan.estimatedBalanceAfterPurchase, plan.balanceCurrency) }}.
-            The recommended savings buffer is {{ formatMoney(plan.recommendedReserve, plan.balanceCurrency) }}.
-          </span>
-        } @else {
-          <strong>No — not yet. The estimate recommends keeping more savings in reserve.</strong>
-          <span>
-            Estimated balance after buying then:
-            {{ formatMoney(plan.estimatedBalanceAfterPurchase, plan.balanceCurrency) }}.
-            The recommended savings buffer is {{ formatMoney(plan.recommendedReserve, plan.balanceCurrency) }}.
-          </span>
-        }
+        <strong>
+          @if (plan.canBuy) {
+            This purchase meets the minimum balance
+          } @else {
+            This purchase falls below the minimum balance
+          }
+        </strong>
+        <span>
+          Estimated balance after purchase:
+          {{ formatMoney(plan.estimatedBalanceAfterPurchase, plan.balanceCurrency) }}.
+          Minimum to keep:
+          {{ formatMoney(plan.minimumBalance ?? plan.recommendedReserve, plan.balanceCurrency) }}.
+        </span>
       </div>
       <p>
         Purchase price: {{ formatMoney(plan.price, plan.currency) }}
@@ -139,8 +152,13 @@
           </strong>
         </div>
         <div>
-          <span>Typical monthly surplus</span>
-          <strong>{{ formatMoney(plan.typicalMonthlySurplus, plan.balanceCurrency) }}</strong>
+          @if (plan.typicalMonthlySurplus < 0) {
+            <span>Typical monthly shortfall</span>
+            <strong>{{ formatMoney(-plan.typicalMonthlySurplus, plan.balanceCurrency) }}</strong>
+          } @else {
+            <span>Typical monthly savings</span>
+            <strong>{{ formatMoney(plan.typicalMonthlySurplus, plan.balanceCurrency) }}</strong>
+          }
         </div>
       </div>
       <p>
@@ -148,17 +166,21 @@
         spending {{ formatMoney(plan.typicalMonthlySpending, plan.balanceCurrency) }}. Based on
         {{ plan.historyMonths }} months of transactions through {{ plan.historyThrough }}.
       </p>
-      @if (!plan.canBuy && plan.additionalSavingMonths !== null) {
-        <p>
-          Suggested next step: wait about {{ plan.additionalSavingMonths }} month(s) after your
-          planned date. Your balance may reach the recommended savings buffer around
-          {{ plan.earliestAffordableDate }}.
-        </p>
-      } @else if (!plan.canBuy) {
-        <p>
-          Suggested next step: wait and build up your balance. Recent history does not show a
-          positive monthly surplus, so I can’t estimate when the recommended buffer will be restored.
-        </p>
+      @if (!plan.canBuy) {
+        @if (plan.additionalSavingsNeeded !== undefined) {
+          <p>Extra savings needed: {{ formatMoney(plan.additionalSavingsNeeded, plan.balanceCurrency) }}.</p>
+        }
+        @if (plan.additionalSavingMonths !== null) {
+          <p>
+            At your usual savings rate, allow about {{ plan.additionalSavingMonths }}
+            {{ plan.additionalSavingMonths === 1 ? 'more month' : 'more months' }} after your planned date.
+            @if (plan.earliestAffordableDate) {
+              The estimated date is {{ plan.earliestAffordableDate }}.
+            }
+          </p>
+        } @else {
+          <p>Recent spending leaves no monthly savings to use for a date estimate.</p>
+        }
       }
       <p class="qualification">Balance as of {{ plan.balanceAsOf }}. {{ plan.qualification }}</p>
       <h3>About this estimate</h3>
@@ -197,7 +219,9 @@
                 </span>
                 <span>
                   {{
-                    saved.plan.estimatedBalanceAfterPurchase >= 0 ? 'Yes, affordable' : 'Not yet'
+                    (saved.plan.canBuy ?? saved.plan.estimatedBalanceAfterPurchase >= 0)
+                      ? 'Yes, affordable'
+                      : 'Not yet'
                   }}
                   · saved {{ saved.savedAt | date: 'mediumDate' }}
                 </span>

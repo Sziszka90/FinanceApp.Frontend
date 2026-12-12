@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type { PurchasePlan } from 'src/models/TransactionDtos/purchase-plan.dto';
+import type { PurchasePlan, PurchasePlanRequest } from 'src/models/TransactionDtos/purchase-plan.dto';
 import { AuthenticationService } from './authentication.service';
 import { TransactionApiService, type PurchasePlanJobStatus } from './transactions.api.service';
 
@@ -25,7 +25,7 @@ export class PurchasePlanJobService {
     });
   }
 
-  async start(request: { item: string; price: number; currency: string; purchaseDate: string }): Promise<void> {
+  async start(request: PurchasePlanRequest): Promise<void> {
     if (this.loading()) {
       return;
     }

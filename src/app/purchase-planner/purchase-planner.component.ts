@@ -38,6 +38,7 @@ export class PurchasePlannerComponent implements OnInit {
   readonly savedPlansError = signal('');
   readonly waitingMessage = this.purchasePlanJob.waitingMessage;
   readonly currencyPreferenceLoaded = signal(false);
+  readonly balanceCurrency = signal('');
   readonly earliestDate = this.startOfDay(new Date());
   readonly latestDate = this.startOfDay(
     new Date(new Date().getFullYear() + 5, new Date().getMonth(), new Date().getDate())
@@ -46,6 +47,7 @@ export class PurchasePlannerComponent implements OnInit {
 
   item = '';
   price: number | null = null;
+  minimumBalance: number | null = null;
   currency = '';
   purchaseDate: Date | null = this.earliestDate;
 
@@ -54,7 +56,8 @@ export class PurchasePlannerComponent implements OnInit {
     this.userApi.getActiveUser().subscribe({
       next: user => {
         const currency = this.toCurrencyCode(user.baseCurrency);
-        this.currency = this.currencies.includes(currency) ? currency : 'EUR';
+        this.balanceCurrency.set(this.currencies.includes(currency) ? currency : '');
+        this.currency = this.balanceCurrency() || 'EUR';
         this.currencyPreferenceLoaded.set(true);
       },
       error: () => {
@@ -88,6 +91,8 @@ export class PurchasePlannerComponent implements OnInit {
     this.item = saved.plan.item;
     this.price = saved.plan.price;
     this.currency = saved.plan.currency;
+    this.minimumBalance =
+      saved.plan.balanceCurrency === this.balanceCurrency() ? (saved.plan.minimumBalance ?? null) : null;
     this.purchaseDate = this.parseLocalDate(saved.plan.purchaseDate);
     this.purchasePlanJob.showPlan(saved.plan, saved.sourceCorrelationId);
   }
@@ -104,12 +109,17 @@ export class PurchasePlannerComponent implements OnInit {
 
   async calculate(): Promise<void> {
     const purchaseDate = this.purchaseDate;
+    const minimumBalance = this.minimumBalance;
     if (
       !this.item.trim() ||
       !this.currencyPreferenceLoaded() ||
       this.price === null ||
       !Number.isFinite(this.price) ||
       this.price <= 0 ||
+      minimumBalance === null ||
+      !Number.isFinite(minimumBalance) ||
+      minimumBalance < 0 ||
+      minimumBalance > 999_999_999_999.99 ||
       !purchaseDate
     )
       return;
@@ -117,7 +127,8 @@ export class PurchasePlannerComponent implements OnInit {
       item: this.item.trim(),
       price: this.price,
       currency: this.currency,
-      purchaseDate: this.localDate(purchaseDate)
+      purchaseDate: this.localDate(purchaseDate),
+      minimumBalance
     });
   }
 

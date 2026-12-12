@@ -16,6 +16,7 @@ import {
   TransactionPageFilter
 } from 'src/models/TransactionDtos/transaction-cursor-page.dto';
 import { PdfImportStatusDto } from 'src/models/TransactionDtos/pdf-import-status.dto';
+import type { PurchasePlanRequest } from 'src/models/TransactionDtos/purchase-plan.dto';
 
 export interface PurchasePlanJobStatus {
   correlationId: string;
@@ -77,12 +78,7 @@ export class TransactionApiService {
     });
   }
 
-  submitPurchasePlan(request: {
-    item: string;
-    price: number;
-    currency: string;
-    purchaseDate: string;
-  }): Observable<{ correlationId: string }> {
+  submitPurchasePlan(request: PurchasePlanRequest): Observable<{ correlationId: string }> {
     return this.http.post<{ correlationId: string }>(`${this.apiUrl}/api/v1/transactions/purchase-plan`, request, {
       withCredentials: true
     });
