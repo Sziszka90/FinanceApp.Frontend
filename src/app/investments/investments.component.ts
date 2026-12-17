@@ -230,4 +230,4 @@ export class InvestmentsComponent implements OnInit {
     if (typeof value !== 'number') return '—';
     return `${value >= 0 ? '+' : ''}${value.toFixed(2)}% today`;
   }
-}\n
+}

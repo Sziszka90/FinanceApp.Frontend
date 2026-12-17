@@ -3,9 +3,22 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, timeout } from 'rxjs';
 import { environment } from 'src/environments/environment';
 
-export interface InvestmentInstrument { id?: string; symbol: string; companyName: string; exchange?: string; sector?: string; currency?: string; dataMode?: string; }
+export interface InvestmentInstrument {
+  id?: string;
+  symbol: string;
+  companyName: string;
+  exchange?: string;
+  sector?: string;
+  currency?: string;
+  dataMode?: string;
+}
 export interface InvestmentPrice { date: string; close: number; volume: number; }
-export interface InvestmentHistory { prices: InvestmentPrice[]; benchmarkPrices: InvestmentPrice[]; benchmarkSymbol: string; dataMode: string; }
+export interface InvestmentHistory {
+  prices: InvestmentPrice[];
+  benchmarkPrices: InvestmentPrice[];
+  benchmarkSymbol: string;
+  dataMode: string;
+}
 export interface InvestmentAnalysis {
   id: string; instrumentId: string; symbol?: string; companyName?: string; status: 'Pending' | 'Running' | 'Completed' | 'Failed';
   analysisPeriod: string; created: string; errorMessage?: string; report?: Record<string, unknown>;
@@ -45,4 +58,4 @@ export class InvestmentsApiService {
   deleteAnalysis(id: string): Observable<void> {
     return this.http.delete<void>(`${this.url}/analyses/${id}`, { withCredentials: true });
   }
-}\n
+}

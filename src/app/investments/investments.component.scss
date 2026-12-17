@@ -61,4 +61,4 @@ h2 { font-size:1.2rem; margin-bottom:.3rem; }
 .empty-state { padding:2rem; }.empty-state p { color:var(--muted-color); margin:0; max-width:620px; }
 .error-banner,.error-text { background:rgba(220,70,70,.12); border:1px solid rgba(220,70,70,.35); border-radius:8px; color:#ef8c8c; margin-bottom:1rem; padding:.8rem; }
 @media(max-width:850px) { .workspace { grid-template-columns:1fr; }.watchlist-panel { position:static; }.watchlist-items { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }.metrics-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.factor-columns { grid-template-columns:1fr; } }
-@media(max-width:560px) { .page-heading,.instrument-heading { align-items:flex-start; flex-direction:column; }.chart-actions { align-items:flex-start; flex-direction:column; }.watchlist-items { grid-template-columns:1fr; }.as-of { margin-left:0; width:100%; } }\n
+@media(max-width:560px) { .page-heading,.instrument-heading { align-items:flex-start; flex-direction:column; }.chart-actions { align-items:flex-start; flex-direction:column; }.watchlist-items { grid-template-columns:1fr; }.as-of { margin-left:0; width:100%; } }
