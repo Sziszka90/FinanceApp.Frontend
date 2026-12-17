@@ -27,6 +27,8 @@ export class NotificationService {
   public importProcessing$ = this.importProcessingSubject.asObservable();
   private importErrorSubject = new Subject<{ correlationId: string; reason: string }>();
   public importErrors$ = this.importErrorSubject.asObservable();
+  private investmentAnalysisUpdatedSubject = new Subject<{ analysisId: string; status: string }>();
+  public investmentAnalysisUpdated$ = this.investmentAnalysisUpdatedSubject.asObservable();
   private isLoggedIn = false;
   private isStarting = false;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -129,6 +131,14 @@ export class NotificationService {
         this.importErrorSubject.next(JSON.parse(message));
       } catch (error) {
         console.error('SignalR: Invalid PDF import failure notification', error);
+      }
+    });
+
+    connection.on('InvestmentAnalysisUpdated', (message: string) => {
+      try {
+        this.investmentAnalysisUpdatedSubject.next(JSON.parse(message));
+      } catch (error) {
+        console.error('SignalR: Invalid investment analysis notification', error);
       }
     });
 

@@ -1,0 +1,71 @@
+<main class="investments-page">
+  <header class="page-heading">
+    <div><p class="eyebrow">PORTFOLIO RESEARCH</p><h1>Investments</h1><p class="intro">Follow historical performance and explore evidence behind significant moves.</p></div>
+    <span class="demo-badge">{{ dataMode() }} · End of day</span>
+  </header>
+  @if (error()) { <div class="error-banner" role="alert">{{ error() }}</div> }
+  <section class="workspace">
+    <aside class="watchlist-panel">
+      <h2>Watchlist</h2>
+      <label class="search-label" for="stock-search">Find a US stock or ETF</label>
+      <div class="search-row"><input id="stock-search" type="search" [ngModel]="query()" (ngModelChange)="query.set($event); search()" placeholder="Search symbol or company" /><span aria-hidden="true">⌕</span></div>
+      <div class="search-results">
+        @if (searchLoading()) { <p class="empty">Searching market instruments…</p> }
+        @for (instrument of instruments(); track instrument.symbol) {
+          <button type="button" class="search-result" (click)="add(instrument.symbol)"><span><strong>{{ instrument.symbol }}</strong><small>{{ instrument.companyName }}</small></span><span class="plus">+</span></button>
+        }
+        @if (query().trim().length >= 2 && !searchLoading() && !error() && !instruments().length) { <p class="empty">No matching active US instruments.</p> }
+      </div>
+      <div class="watchlist-items">
+        @for (item of watchlist(); track item['id']) {
+          <div class="watch-item" [class.active]="selectedSymbol() === item['symbol']">
+            <button type="button" class="watch-select" (click)="select(stringify(item['symbol']))"><strong>{{ item['symbol'] }}</strong><small>{{ item['companyName'] }} · {{ stringify(item['latestPrice']) }} USD · {{ changeLabel(item['changePct']) }}</small></button>
+            <button type="button" class="remove-button" (click)="remove(stringify(item['id']))" [attr.aria-label]="'Remove ' + item['symbol']">×</button>
+          </div>
+        }
+        @if (!watchlist().length) { <p class="empty">Add an instrument to build your watchlist.</p> }
+      </div>
+    </aside>
+    <div class="main-column">
+      @if (selectedSymbol()) {
+        <section class="panel chart-panel">
+          <div class="instrument-heading"><div><p class="eyebrow">{{ selectedSymbol() }} · {{ dataMode() | uppercase }}</p><h2>{{ selectedSymbol() }}</h2></div></div>
+          <div class="chart-summary"><span class="latest-price">{{ prices().at(-1)?.close | currency:'USD':'symbol':'1.2-2' }}</span><span [class.positive]="(getPriceChange() ?? 0) >= 0" [class.negative]="(getPriceChange() ?? 0) < 0">{{ getPriceChange() === null ? '—' : (getPriceChange()! | number:'1.2-2') + '%' }} in period</span>
+            @if (prices().length) { <span class="as-of">Latest close · {{ prices().at(-1)?.date | date:'mediumDate':'UTC' }}</span> }
+          </div>
+          <div class="chart-wrap"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" [attr.aria-label]="selectedSymbol() + ' versus ' + benchmarkSymbol() + ' normalized price performance'"><polyline class="stock-line" [attr.points]="chartLine()" fill="none" stroke-width="2" vector-effect="non-scaling-stroke" /><polyline class="benchmark-line" [attr.points]="benchmarkLine()" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg></div>
+          <div class="chart-legend"><span><i class="stock-key"></i>{{ selectedSymbol() }}</span><span><i class="benchmark-key"></i>{{ benchmarkSymbol() }}</span><small>Normalized return · price only</small></div>
+          <p class="chart-caption">Daily closing price · Split adjusted · Price return excludes dividends</p>
+          <div class="chart-actions"><label class="analysis-period">Analysis period<select [ngModel]="period()" (ngModelChange)="changePeriod($event)">@for (option of periods; track option) { <option [value]="option">{{ option }}</option> }</select></label><button class="custom-button analyze-button" type="button" (click)="analyze()" [disabled]="analysisSubmitting() || analysisInProgress()" [attr.aria-busy]="analysisSubmitting() || analysisInProgress()">Analyze performance</button><span>SPY is used as the S&amp;P 500 market proxy.</span></div>
+        </section>
+      } @else { <section class="panel empty-state"><h2>Your investment watchlist</h2><p>Search for an active US stock or ETF to view daily price history and request an AI research report.</p></section> }
+      @if (selectedAnalysis()) {
+        <section class="panel report-panel">
+          <div class="report-heading"><div><p class="eyebrow">AI RESEARCH REPORT</p><h2>{{ selectedAnalysis()?.status === 'Completed' ? 'Analysis complete' : 'Analysis ' + (selectedAnalysis()?.status | lowercase) }}</h2></div><span class="status-pill" [class.done]="selectedAnalysis()?.status === 'Completed'">{{ selectedAnalysis()?.status }}</span></div>
+          @if (selectedAnalysis()?.status === 'Pending' || selectedAnalysis()?.status === 'Running') { <div class="analysis-waiting" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span><div><strong>{{ selectedAnalysis()?.status === 'Pending' ? 'Queued for research' : 'Research in progress' }}</strong><p>Checking market data and verified sources. This may take a few minutes.</p></div></div><div class="progress-track"><span></span></div> }
+          @if (selectedAnalysis()?.errorMessage) { <p class="error-text">{{ selectedAnalysis()?.errorMessage }}</p> }
+          @if (selectedAnalysis()?.report; as report) {
+            <p class="summary">{{ valueOf(report, 'executive_summary') }}</p>
+            <div class="metrics-grid"><div><small>Stock return</small><strong>{{ percentage(report, 'instrument_return_pct') }}%</strong></div><div><small>SPY return</small><strong>{{ percentage(report, 'benchmark_return_pct') }}%</strong></div><div><small>Excess return</small><strong>{{ percentage(report, 'excess_return_percentage_points') }} pp</strong></div><div><small>Max drawdown</small><strong>{{ percentage(report, 'maximum_drawdown_pct') }}%</strong></div></div>
+            <div class="report-section"><h3>Market analysis</h3><p>{{ valueOf(report, 'market_analysis') }}</p></div><div class="report-section"><h3>Technical analysis</h3><p>{{ valueOf(report, 'technical_analysis') }}</p></div>
+            <div class="report-section"><h3>News &amp; earnings</h3><p>{{ valueOf(report, 'news_analysis') }}</p><p>{{ valueOf(report, 'financial_analysis') }}</p></div>
+            <div class="factor-columns">
+              <div class="report-section"><h3>Potential catalysts</h3>@for (factor of findings(report, 'potential_catalysts'); track factor.text) { <p>{{ factor.text }}</p> }@empty { <p>No evidence-supported catalyst identified.</p> }</div>
+              <div class="report-section"><h3>Bullish factors</h3>@for (factor of findings(report, 'bullish_factors'); track factor.text) { <p>{{ factor.text }}</p> }@empty { <p>None identified.</p> }</div>
+              <div class="report-section"><h3>Bearish factors</h3>@for (factor of findings(report, 'bearish_factors'); track factor.text) { <p>{{ factor.text }}</p> }@empty { <p>None identified.</p> }</div>
+            </div>
+            @if (strings(report, 'risks').length || strings(report, 'missing_information').length) { <div class="report-section"><h3>Risks &amp; missing information</h3><ul>@for (risk of strings(report, 'risks'); track risk) { <li>{{ risk }}</li> }@for (gap of strings(report, 'missing_information'); track gap) { <li>{{ gap }}</li> }</ul></div> }
+            <div class="outlook-row"><span>Qualitative outlook</span><strong>{{ valueOf(report, 'outlook') }}</strong><span>Evidence strength: {{ valueOf(report, 'evidence_strength') }}</span></div>
+            <div class="report-section sources"><h3>Verified sources</h3>@for (source of sources(report); track source['source_id']) { <p>@if (source['url']) { <a [href]="stringify(source['url'])" target="_blank" rel="noopener noreferrer">{{ source['title'] ?? source['form'] ?? source['source_id'] }}</a> } @else { <span>{{ source['title'] ?? source['source_id'] }}</span> } · {{ source['published_at'] ?? source['filed_at'] ?? source['event_date'] }}</p> }@empty { <p>No dated sources passed validation.</p> }</div>
+            @if (selectedAnalysis()?.modelConfiguration; as modelConfiguration) { <details class="audit"><summary>Model and skill audit</summary><p>{{ modelConfiguration['provider'] }} · {{ modelConfiguration['deployment'] }} · API {{ modelConfiguration['api_version'] }}</p><ul>@for (skill of (selectedAnalysis()?.skillVersions | keyvalue); track skill.key) { <li>{{ skill.key }} · {{ skill.value }}</li> }</ul></details> }
+            <p class="disclaimer">Research context only. This is not a personalized recommendation. {{ dataMode() }} is used; price returns exclude dividends.</p>
+          }
+        </section>
+      }
+      <section class="panel history-panel"><div class="section-heading"><div><p class="eyebrow">YOUR RESEARCH</p><h2>Analysis history</h2></div><button class="text-button" type="button" (click)="load()">Refresh</button></div>
+        @for (analysis of analyses(); track analysis.id) { <div class="history-entry"><button type="button" class="history-row" (click)="openAnalysis(analysis)"><span><strong>{{ analysis.symbol ?? analysis.id.slice(0, 8) }}</strong><small>{{ analysis.analysisPeriod }} · {{ analysis.created | date:'mediumDate' }}</small></span><span class="status-pill" [class.done]="analysis.status === 'Completed'">{{ analysis.status }}</span></button>@if (analysis.status === 'Completed' || analysis.status === 'Failed') { <button type="button" class="delete-analysis" (click)="deleteAnalysis(analysis)" [disabled]="deletingAnalysisId() === analysis.id" [attr.aria-label]="'Delete ' + (analysis.symbol ?? 'investment') + ' analysis'">{{ deletingAnalysisId() === analysis.id ? 'Deleting…' : 'Delete' }}</button> }</div> }
+        @if (!analyses().length) { <p class="empty">Reports you request will appear here.</p> }
+      </section>
+    </div>
+  </section>
+</main>\n

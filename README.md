@@ -189,3 +189,7 @@ Distributed under the MIT License. See `LICENSE` for more information.
 ---
 
 ⭐ **Star this repo if you find it helpful!** ⭐
+
+## Investments
+
+Authenticated users can open the Investments page to search the supported US-stock and ETF catalog, build a personal watchlist, compare daily split-adjusted price performance with SPY, request an async AI research report, and review prior reports. The page shows the current configured data mode and latest available close date. Charts compare normalized price return; dividends are excluded. Analysis status and completion arrive through the existing SignalR notification hub.

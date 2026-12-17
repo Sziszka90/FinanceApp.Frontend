@@ -13,6 +13,7 @@ import { inject } from '@angular/core';
 import { AuthenticationService } from '../services/authentication.service';
 import { TokenType } from 'src/models/Enums/token-type.enum';
 import { PurchasePlannerComponent } from './purchase-planner/purchase-planner.component';
+import { InvestmentsComponent } from './investments/investments.component';
 
 const AuthGuard: CanActivateFn = async () => {
   const authService = inject(AuthenticationService);
@@ -52,6 +53,7 @@ export const routes: Routes = [
   { path: 'transactions-groups', component: TransactionGroupComponent, canActivate: [AuthGuard] },
   { path: 'spending-analytics', component: SpendingAnalyticsComponent, canActivate: [AuthGuard] },
   { path: 'purchase-planner', component: PurchasePlannerComponent, canActivate: [AuthGuard] },
+  { path: 'investments', component: InvestmentsComponent, canActivate: [AuthGuard] },
   { path: 'validation-failed', component: ValidationFailedComponent },
   { path: 'reset-password', component: ResetPasswordComponent, canActivate: [ResetPasswordGuard] },
   { path: '**', component: NotFoundComponent }

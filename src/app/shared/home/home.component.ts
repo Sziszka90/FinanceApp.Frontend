@@ -148,7 +148,7 @@ export class HomeComponent implements OnInit {
         this.loadedCurrency,
         this.selectedMonthDate()
       ));
-      this.refreshMonthlyInsights();
+      this.refreshMonthlyInsights(true);
     }
   }
 
@@ -161,7 +161,7 @@ export class HomeComponent implements OnInit {
   }
 
   retryMonthlyInsights(): void {
-    this.refreshMonthlyInsights();
+    this.refreshMonthlyInsights(true);
   }
 
   insightIcon(category: MonthlyInsightCardDto['category']): string {
@@ -180,7 +180,7 @@ export class HomeComponent implements OnInit {
     return this.selectedMonthDate().toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   }
 
-  private refreshMonthlyInsights(): void {
+  private refreshMonthlyInsights(refresh = false): void {
     const requestId = ++this.insightsRequestId;
     const transactions = this.loadedTransactions;
     if (!transactions) return;
@@ -202,7 +202,7 @@ export class HomeComponent implements OnInit {
       year: monthStart.getFullYear(),
       month: monthStart.getMonth() + 1,
       lookbackMonths: 6
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    }, refresh).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         if (requestId !== this.insightsRequestId) return;
         this.insights.set(response.insights ?? []);
