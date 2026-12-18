@@ -213,7 +213,8 @@ export class InvestmentsComponent implements OnInit {
       const sourceId = source['source_id'];
       if (typeof sourceId === 'string' && sourceId) text = text.split(`[${sourceId}]`).join('');
     }
-    return text.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.;!?])/g, '$1').trim();
+    return text.replace(/\s*\[[A-Za-z0-9][A-Za-z0-9_-]{23,}\]/g, '')
+      .replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.;!?])/g, '$1').trim();
   }
   private reportRecord(value: unknown): Record<string, unknown> {
     if (typeof value === 'string') {
