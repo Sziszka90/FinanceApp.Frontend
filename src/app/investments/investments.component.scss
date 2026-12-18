@@ -31,10 +31,6 @@ h2 { font-size:1.2rem; margin-bottom:.3rem; }
 .chart-summary { align-items:baseline; display:flex; flex-wrap:wrap; gap:.8rem; margin:1.3rem 0 .5rem; }
 .latest-price { font-size:1.55rem; font-weight:650; }
 .positive { color:#45bd8a; }.negative { color:#ef7777; }.as-of { color:var(--muted-color); font-size:.8rem; margin-left:auto; }
-.chart-wrap { height:230px; margin:.7rem 0 .3rem; }
-.chart-wrap svg { height:100%; overflow:visible; width:100%; color:var(--primary-color); }
-.stock-line { stroke:var(--primary-color); }.benchmark-line { stroke:#9c85d7; }
-.chart-legend { align-items:center; display:flex; flex-wrap:wrap; gap:.9rem; font-size:.75rem; }.chart-legend span { align-items:center; display:inline-flex; gap:.35rem; }.chart-legend i { border-radius:4px; display:inline-block; height:3px; width:13px; }.stock-key { background:var(--primary-color); }.benchmark-key { background:#9c85d7; }.chart-legend small { color:var(--muted-color); }
 .chart-caption { font-size:.75rem; }
 .chart-actions { align-items:center; border-top:1px solid var(--border-color); display:flex; gap:1rem; margin-top:1rem; padding-top:1rem; }
 .chart-actions span { color:var(--muted-color); font-size:.78rem; }

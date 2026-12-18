@@ -15,7 +15,7 @@ export interface InvestmentInstrument {
 export interface InvestmentPrice { date: string; close: number; volume: number; }
 export interface InvestmentHistory {
   prices: InvestmentPrice[];
-  benchmarkPrices: InvestmentPrice[];
+  benchmarkPrices: Pick<InvestmentPrice, 'date' | 'close'>[];
   benchmarkSymbol: string;
   dataMode: string;
 }

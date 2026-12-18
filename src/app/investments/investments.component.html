@@ -33,9 +33,15 @@
           <div class="chart-summary"><span class="latest-price">{{ prices().at(-1)?.close | currency:'USD':'symbol':'1.2-2' }}</span><span [class.positive]="(getPriceChange() ?? 0) >= 0" [class.negative]="(getPriceChange() ?? 0) < 0">{{ getPriceChange() === null ? '—' : (getPriceChange()! | number:'1.2-2') + '%' }} in period</span>
             @if (prices().length) { <span class="as-of">Latest close · {{ prices().at(-1)?.date | date:'mediumDate':'UTC' }}</span> }
           </div>
-          <div class="chart-wrap"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" [attr.aria-label]="selectedSymbol() + ' versus ' + benchmarkSymbol() + ' normalized price performance'"><polyline class="stock-line" [attr.points]="chartLine()" fill="none" stroke-width="2" vector-effect="non-scaling-stroke" /><polyline class="benchmark-line" [attr.points]="benchmarkLine()" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg></div>
-          <div class="chart-legend"><span><i class="stock-key"></i>{{ selectedSymbol() }}</span><span><i class="benchmark-key"></i>{{ benchmarkSymbol() }}</span><small>Normalized return · price only</small></div>
-          <p class="chart-caption">Daily closing price · Split adjusted · Price return excludes dividends</p>
+          @if (pricesLoading()) {
+            <p class="chart-caption" role="status">Loading daily closing prices…</p>
+          } @else if (prices().length) {
+            <app-investment-price-chart [symbol]="selectedSymbol()" [prices]="prices()"
+              [benchmarkSymbol]="benchmarkSymbol()" [benchmarkPrices]="benchmarkPrices()" />
+            <p class="chart-caption">Daily closing prices · Split adjusted · Excludes dividends</p>
+          } @else if (!error()) {
+            <p class="chart-caption" role="status">No closing prices are available for this period.</p>
+          }
           <div class="chart-actions"><label class="analysis-period">Analysis period<select [ngModel]="period()" (ngModelChange)="changePeriod($event)">@for (option of periods; track option) { <option [value]="option">{{ option }}</option> }</select></label><button class="custom-button analyze-button" type="button" (click)="analyze()" [disabled]="analysisSubmitting() || analysisInProgress()" [attr.aria-busy]="analysisSubmitting() || analysisInProgress()">Analyze performance</button><span>SPY is used as the S&amp;P 500 market proxy.</span></div>
         </section>
       } @else { <section class="panel empty-state"><h2>Your investment watchlist</h2><p>Search for an active US stock or ETF to view daily price history and request an AI research report.</p></section> }

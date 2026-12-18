@@ -3,12 +3,13 @@ import { CurrencyPipe, DatePipe, DecimalPipe, KeyValuePipe, LowerCasePipe, Upper
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { InvestmentsApiService, InvestmentAnalysis, InvestmentInstrument, InvestmentPrice } from 'src/services/investments.api.service';
+import { InvestmentsApiService, InvestmentAnalysis, InvestmentHistory, InvestmentInstrument, InvestmentPrice } from 'src/services/investments.api.service';
 import { NotificationService } from 'src/services/notification.service';
+import { InvestmentPriceChartComponent } from './investment-price-chart.component';
 
 @Component({
   selector: 'app-investments', standalone: true,
-  imports: [FormsModule, DatePipe, DecimalPipe, CurrencyPipe, LowerCasePipe, UpperCasePipe, KeyValuePipe],
+  imports: [FormsModule, DatePipe, DecimalPipe, CurrencyPipe, LowerCasePipe, UpperCasePipe, KeyValuePipe, InvestmentPriceChartComponent],
   templateUrl: './investments.component.html', styleUrl: './investments.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -20,19 +21,21 @@ export class InvestmentsComponent implements OnInit {
   private analysisRefreshTimer: ReturnType<typeof setTimeout> | null = null;
   private activeRefreshId: string | null = null;
   private searchSequence = 0;
+  private priceRequest = 0;
   readonly periods = ['1D', '7D', '30D', '90D', '1Y'];
   readonly period = signal('30D');
   readonly query = signal('');
   readonly instruments = signal<InvestmentInstrument[]>([]);
   readonly watchlist = signal<Record<string, unknown>[]>([]);
   readonly prices = signal<InvestmentPrice[]>([]);
-  readonly benchmarkPrices = signal<InvestmentPrice[]>([]);
+  readonly benchmarkPrices = signal<InvestmentHistory['benchmarkPrices']>([]);
   readonly benchmarkSymbol = signal('SPY');
   readonly dataMode = signal('Synthetic demo');
   readonly analyses = signal<InvestmentAnalysis[]>([]);
   readonly selectedSymbol = signal('');
   readonly selectedAnalysis = signal<InvestmentAnalysis | null>(null);
   readonly loading = signal(false);
+  readonly pricesLoading = signal(false);
   readonly analysisSubmitting = signal(false);
   readonly deletingAnalysisId = signal<string | null>(null);
   readonly searchLoading = signal(false);
@@ -88,18 +91,29 @@ export class InvestmentsComponent implements OnInit {
       await firstValueFrom(this.api.remove(id));
       this.watchlist.update(items => items.filter(item => item['id'] !== id));
       if (!this.watchlist().some(item => item['symbol'] === this.selectedSymbol())) {
+        this.priceRequest++;
+        this.pricesLoading.set(false);
         this.selectedSymbol.set(''); this.prices.set([]); this.benchmarkPrices.set([]); this.selectedAnalysis.set(null);
       }
     } catch { this.error.set('Could not remove the instrument.'); }
   }
   async select(symbol: string): Promise<void> {
+    const request = ++this.priceRequest;
     this.selectedSymbol.set(symbol);
+    this.pricesLoading.set(true);
+    this.prices.set([]);
+    this.benchmarkPrices.set([]);
+    this.error.set('');
     try {
       const history = await firstValueFrom(this.api.prices(symbol, this.period()));
+      if (request !== this.priceRequest) return;
       this.prices.set(history.prices); this.benchmarkPrices.set(history.benchmarkPrices);
       this.benchmarkSymbol.set(history.benchmarkSymbol); this.dataMode.set(history.dataMode);
+    } catch {
+      if (request === this.priceRequest) this.error.set('Price history could not be loaded.');
+    } finally {
+      if (request === this.priceRequest) this.pricesLoading.set(false);
     }
-    catch { this.error.set('Price history could not be loaded.'); }
   }
   async changePeriod(value: string): Promise<void> { this.period.set(value); if (this.selectedSymbol()) await this.select(this.selectedSymbol()); }
   async analyze(): Promise<void> {
@@ -161,17 +175,6 @@ export class InvestmentsComponent implements OnInit {
       this.clearAnalysisRefresh(analysis.id);
     } catch { this.error.set('Could not delete that analysis. Please try again.'); }
     finally { this.deletingAnalysisId.set(null); }
-  }
-  chartLine(): string { return this.normalizedLine(this.prices().map(point => point.close)); }
-  benchmarkLine(): string { return this.normalizedLine(this.benchmarkPrices().map(point => point.close)); }
-  private normalizedLine(values: number[]): string {
-    if (!values.length || values[0] === 0) return '';
-    return this.polyline(values.map(value => ((value / values[0]) - 1) * 100));
-  }
-  private polyline(values: number[]): string {
-    if (values.length < 2) return '';
-    const min = Math.min(...values), max = Math.max(...values), spread = max - min || 1;
-    return values.map((value, index) => `${(index / (values.length - 1)) * 100},${94 - ((value - min) / spread) * 84}`).join(' ');
   }
   getPriceChange(): number | null {
     const points = this.prices();
