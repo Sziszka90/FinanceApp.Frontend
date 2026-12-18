@@ -179,7 +179,7 @@ export class InvestmentsComponent implements OnInit {
   }
   valueOf(report: Record<string, unknown> | undefined, key: string): string {
     const value = this.fieldValue(this.reportRecord(report), key);
-    return value === undefined || value === null ? '—' : String(value);
+    return value === undefined || value === null ? '—' : this.displayText(value, report);
   }
   percentage(report: Record<string, unknown> | undefined, key: string): string {
     const value = this.fieldValue(this.reportRecord(report), key);
@@ -187,20 +187,18 @@ export class InvestmentsComponent implements OnInit {
     const numericValue = typeof value === 'number' ? value : Number(value);
     return Number.isFinite(numericValue) ? numericValue.toFixed(2) : '—';
   }
-  findings(report: Record<string, unknown>, key: string): { text: string; evidenceIds: string[] }[] {
+  findings(report: Record<string, unknown>, key: string): { text: string }[] {
     const values = this.fieldValue(this.reportRecord(report), key);
     if (!Array.isArray(values)) return [];
     return values.filter((value): value is Record<string, unknown> => typeof value === 'object' && value !== null)
       .map(value => ({
-        text: String(this.fieldValue(value, 'text') ?? ''),
-        evidenceIds: Array.isArray(this.fieldValue(value, 'evidence_ids'))
-          ? (this.fieldValue(value, 'evidence_ids') as unknown[]).map(String) : []
+        text: this.displayText(this.fieldValue(value, 'text') ?? '', report)
       }))
       .filter(value => value.text.length > 0);
   }
   strings(report: Record<string, unknown>, key: string): string[] {
     const values = this.fieldValue(this.reportRecord(report), key);
-    return Array.isArray(values) ? values.map(String) : [];
+    return Array.isArray(values) ? values.map(value => this.displayText(value, report)) : [];
   }
   sources(report: Record<string, unknown>): Record<string, unknown>[] {
     const values = this.fieldValue(this.reportRecord(report), 'sources');
@@ -208,6 +206,14 @@ export class InvestmentsComponent implements OnInit {
     return values.filter((value): value is Record<string, unknown> => typeof value === 'object' && value !== null)
       .map(value => Object.fromEntries(['source_id', 'source_type', 'title', 'url', 'published_at', 'filed_at', 'event_date', 'form']
         .map(key => [key, this.fieldValue(value, key)])));
+  }
+  private displayText(value: unknown, report: Record<string, unknown> | undefined): string {
+    let text = String(value);
+    for (const source of this.sources(this.reportRecord(report))) {
+      const sourceId = source['source_id'];
+      if (typeof sourceId === 'string' && sourceId) text = text.split(`[${sourceId}]`).join('');
+    }
+    return text.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.;!?])/g, '$1').trim();
   }
   private reportRecord(value: unknown): Record<string, unknown> {
     if (typeof value === 'string') {
